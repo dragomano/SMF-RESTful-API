@@ -135,6 +135,29 @@ class {{ className }} extends MultiPanelRestResource
         return [0 => __('smf_forum.no_group')] + $this->lookupOptions('/groups');
     }
 
+    /**
+     * Groups that may appear in a board's access lists: the groups returned
+     * by the API plus SMF's virtual ones, where -1 stands for Guests.
+     *
+     * @return array<int, string>
+     */
+    public function accessGroupOptions(): array
+    {
+        return [-1 => __('smf_forum.group.guests'), 0 => __('smf_forum.no_group')]
+            + $this->lookupOptions('/groups');
+    }
+
+    /** Label (or link) for one entry of a board access list. */
+    public function accessGroupLink(int $id): string
+    {
+        if (! $this->isSmfForumResource()) {
+            return (string) $id;
+        }
+
+        // Guests have no Group resource record to link to.
+        return $id === -1 ? __('smf_forum.group.guests') : $this->groupLink($id);
+    }
+
     /** @return array<int, string> */
     public function categoryOptions(): array
     {

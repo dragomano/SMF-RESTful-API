@@ -36,8 +36,9 @@ class BoardController extends AbstractController
 		'id_theme'           => ['type' => 'int', 'column' => 'id_theme', 'optional' => true],
 		'override_theme'     => ['type' => 'bool', 'column' => 'override_theme', 'optional' => true],
 		'count_posts'        => ['type' => 'bool', 'column' => 'count_posts', 'optional' => true],
-		'member_groups'      => ['type' => 'int_list', 'column' => 'member_groups', 'optional' => true],
-		'deny_member_groups' => ['type' => 'int_list', 'column' => 'deny_member_groups', 'optional' => true],
+		// Group ids, where -1 stands for Guests (SMF's own convention).
+		'member_groups'      => ['type' => 'int_list', 'column' => 'member_groups', 'min' => -1, 'optional' => true],
+		'deny_member_groups' => ['type' => 'int_list', 'column' => 'deny_member_groups', 'min' => -1, 'optional' => true],
 		'redirect'           => ['type' => 'string', 'column' => 'redirect', 'length' => 255, 'optional' => true],
 	];
 
@@ -69,7 +70,7 @@ class BoardController extends AbstractController
 		$query = (new Query())
 			->from('{db_prefix}boards AS b')
 			->where($where)
-			->columns('b.id_board, b.id_cat, b.id_parent, b.name, b.description, b.num_topics, b.num_posts, b.board_order')
+			->columns('b.id_board, b.id_cat, b.id_parent, b.name, b.description, b.num_topics, b.num_posts, b.board_order, b.member_groups, b.deny_member_groups')
 			->orderBy('b.board_order')
 			->params($queryParams);
 
@@ -121,6 +122,13 @@ class BoardController extends AbstractController
 			'move_to'           => 'bottom',
 			'target_category'   => $category,
 		];
+
+		// SMF's own board editor gives a new board to Guests and Regular
+		// Members unless told otherwise; without the same default a board
+		// created through the API would stay invisible to everyone.
+		if (! array_key_exists('member_groups', $columns)) {
+			$columns['member_groups'] = '-1,0';
+		}
 
 		$this->applyBoardOptions($boardOptions, $columns);
 
@@ -192,14 +200,16 @@ class BoardController extends AbstractController
 	protected function transform(array $row): array
 	{
 		return [
-			'id'          => (int) $row['id_board'],
-			'category'    => (int) $row['id_cat'],
-			'parent'      => (int) $row['id_parent'],
-			'name'        => $row['name'],
-			'description' => $row['description'],
-			'num_topics'  => (int) $row['num_topics'],
-			'num_posts'   => (int) $row['num_posts'],
-			'order'       => (int) $row['board_order'],
+			'id'                 => (int) $row['id_board'],
+			'category'           => (int) $row['id_cat'],
+			'parent'             => (int) $row['id_parent'],
+			'name'               => $row['name'],
+			'description'        => $row['description'],
+			'num_topics'         => (int) $row['num_topics'],
+			'num_posts'          => (int) $row['num_posts'],
+			'order'              => (int) $row['board_order'],
+			'member_groups'      => $this->groupIdArray($row['member_groups'] ?? ''),
+			'deny_member_groups' => $this->groupIdArray($row['deny_member_groups'] ?? ''),
 		];
 	}
 
@@ -440,16 +450,28 @@ class BoardController extends AbstractController
 	}
 
 	/**
-	 * modifyBoard() wants group ids as an array, the API takes "2,7" or [2, 7].
+	 * The comma-separated access lists become arrays of ids. 0 (Regular
+	 * Members) must survive the filter — it is a valid entry, unlike an
+	 * empty piece left by a trailing comma.
 	 *
-	 * @return array<int, int>
+	 * @return list<int>
 	 */
-	private function groupIdList(string $value): array
+	private function groupIdArray(string $value): array
 	{
-		$ids = array_map(
+		return array_map(
 			intval(...),
 			array_filter(explode(',', $value), static fn (string $id): bool => $id !== ''),
 		);
+	}
+
+	/**
+	 * modifyBoard() wants group ids as an array, the API takes "2,7" or [2, 7].
+	 *
+	 * @return list<int>
+	 */
+	private function groupIdList(string $value): array
+	{
+		$ids = $this->groupIdArray($value);
 
 		sort($ids);
 
@@ -520,6 +542,6 @@ class BoardController extends AbstractController
 		return (new Query())
 			->from('{db_prefix}boards AS b')
 			->where('{query_see_board} AND b.id_board = {int:id}')
-			->columns('b.id_board, b.id_cat, b.id_parent, b.name, b.description, b.num_topics, b.num_posts, b.board_order');
+			->columns('b.id_board, b.id_cat, b.id_parent, b.name, b.description, b.num_topics, b.num_posts, b.board_order, b.member_groups, b.deny_member_groups');
 	}
 }

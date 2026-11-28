@@ -176,6 +176,8 @@ SMF резервирует `board`, `topic`, `msg`, `start` и `action` как q
 | `num_topics` | int | Число тем |
 | `num_posts` | int | Число сообщений |
 | `order` | int | Позиция среди соседних разделов (с нуля) |
+| `member_groups` | int[] | Группы, которым раздел виден; `-1` — гости |
+| `deny_member_groups` | int[] | Группы, которым доступ явно запрещён |
 
 | Метод | Путь | Права / примечания |
 | --- | --- | --- |
@@ -187,7 +189,7 @@ SMF резервирует `board`, `topic`, `msg`, `start` и `action` как q
 | `PATCH` | `boards/{id}` | `manage_boards`; меняются только присланные поля |
 | `DELETE` | `boards/{id}` | `manage_boards`; дочерние разделы переезжают в `?move_children_to=<id>` или удаляются вместе с разделом |
 
-Изменяемые поля: `name` (обязательное), `description` (обязательное), `category`, `parent`, `order`, `id_profile`, `id_theme`, `override_theme`, `count_posts`, `member_groups`, `deny_member_groups`, `redirect`. Имена колонок SMF `id_cat`, `id_parent` и `board_order` принимаются как псевдонимы. Родительский раздел должен быть в той же категории, что и сам раздел.
+Изменяемые поля: `name` (обязательное), `description` (обязательное), `category`, `parent`, `order`, `id_profile`, `id_theme`, `override_theme`, `count_posts`, `member_groups`, `deny_member_groups`, `redirect`. Имена колонок SMF `id_cat`, `id_parent` и `board_order` принимаются как псевдонимы. Родительский раздел должен быть в той же категории, что и сам раздел. Списки доступа принимают id групп (`"2,7"` или `[2, 7]`), где `-1` — гости; при `POST` поле `member_groups` по умолчанию получает `[‑1, 0]` (гости и обычные участники) — тот же дефолт, что и в редакторе разделов SMF.
 
 ## Пользователи { #members }
 

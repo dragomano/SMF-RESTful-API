@@ -18,14 +18,16 @@ final class BoardControllerTest
     // as a string, so the transform() (int) casts are only observable when the
     // raw row is a string. Native ints would make dropping the casts equivalent.
     private const BOARD_ROW = [
-        'id_board'    => '4',
-        'id_cat'      => '2',
-        'id_parent'   => '0',
-        'name'        => 'Chat',
-        'description' => 'General chat',
-        'num_topics'  => '8',
-        'num_posts'   => '40',
-        'board_order' => '1',
+        'id_board'           => '4',
+        'id_cat'             => '2',
+        'id_parent'          => '0',
+        'name'               => 'Chat',
+        'description'        => 'General chat',
+        'num_topics'         => '8',
+        'num_posts'          => '40',
+        'board_order'        => '1',
+        'member_groups'      => '-1,0,2',
+        'deny_member_groups' => '',
     ];
 
     public function indexReturnsTransformedBoards(): void
@@ -40,14 +42,16 @@ final class BoardControllerTest
 
         // Full-array assert against ints kills every transform() cast/field mutant.
         Assert::same($data[0], [
-            'id'          => 4,
-            'category'    => 2,
-            'parent'      => 0,
-            'name'        => 'Chat',
-            'description' => 'General chat',
-            'num_topics'  => 8,
-            'num_posts'   => 40,
-            'order'       => 1,
+            'id'                 => 4,
+            'category'           => 2,
+            'parent'             => 0,
+            'name'               => 'Chat',
+            'description'        => 'General chat',
+            'num_topics'         => 8,
+            'num_posts'          => 40,
+            'order'              => 1,
+            'member_groups'      => [-1, 0, 2],
+            'deny_member_groups' => [],
         ]);
     }
 
@@ -132,7 +136,30 @@ final class BoardControllerTest
             'board_description' => 'd',
             'move_to'           => 'bottom',
             'target_category'   => 2,
+            // No access list requested: SMF's own default for a new board.
+            'access_groups'     => [-1, 0],
         ]);
+    }
+
+    public function storeKeepsAnExplicitAccessListIncludingGuests(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['api_permissions'] = ['manage_boards'];
+        $GLOBALS['api_num_rows']    = 1;
+        $GLOBALS['api_new_id']      = 15;
+        $GLOBALS['api_rows']        = [['id_board' => '15'] + self::BOARD_ROW];
+
+        // -1 (Guests) is a legitimate entry; the list is sorted for a stable payload.
+        (new BoardController(Environment::request('POST', [
+            'category'           => 2,
+            'name'               => 'Ideas',
+            'member_groups'      => [2, '-1'],
+            'deny_member_groups' => '4',
+        ])))->store([]);
+
+        Assert::same($GLOBALS['api_create_board'][0]['access_groups'], [-1, 2]);
+        Assert::same($GLOBALS['api_create_board'][0]['deny_groups'], [4]);
     }
 
     public function storeRejectsAmissingCategory(): void
@@ -510,13 +537,14 @@ final class BoardControllerTest
             self::BOARD_ROW,
         ];
 
-        (new BoardController(Environment::request('PATCH', ['member_groups' => [0, 2], 'deny_member_groups' => '5'])))->update(['id' => '4']);
+        // -1 (Guests) is a legitimate entry; the lists are sorted for a stable payload.
+        (new BoardController(Environment::request('PATCH', ['member_groups' => [0, 2, '-1'], 'deny_member_groups' => '5,-1'])))->update(['id' => '4']);
 
         // modifyBoard() wants plain arrays of ids, sorted for a stable payload.
         Assert::same($GLOBALS['api_modify_board'][0], [4, [
             'old_id_cat'    => 2,
-            'access_groups' => [0, 2],
-            'deny_groups'   => [5],
+            'access_groups' => [-1, 0, 2],
+            'deny_groups'   => [-1, 5],
         ]]);
     }
 
@@ -571,6 +599,8 @@ final class BoardControllerTest
             'board_description' => 'd',
             'move_to'           => 'child',
             'target_category'   => 2,
+            // No access list requested: SMF's own default for a new board.
+            'access_groups'     => [-1, 0],
             'target_board'      => 4,
         ]);
     }

@@ -138,7 +138,7 @@ abstract class AbstractController
 	 *     'name' => [
 	 *         'type'     => 'string'|'raw'|'int'|'bool'|'email'|'date'|'int_list',
 	 *         'column'   => 'smf_column',  // only when it differs from the field name
-	 *         'min'      => 0,             // int bounds, negatives allowed when min < 0
+	 *         'min'      => 0,             // int and int_list bounds, negatives allowed when min < 0
 	 *         'max'      => 100,
 	 *         'length'   => 255,           // string/raw length cap in characters
 	 *         'optional' => true,          // accepted, but not required by a full replace
@@ -203,7 +203,7 @@ abstract class AbstractController
 			'bool'     => $this->boolean($value),
 			'email'    => $this->email($value, $field),
 			'date'     => $this->date($value, $field),
-			'int_list' => $this->intList($value, $field),
+			'int_list' => $this->intList($value, $field, $definition['min'] ?? 0),
 			'raw'      => $this->rawString($value, $field, $definition['length'] ?? null),
 			default    => $this->cleanString($this->assertLength($field, (string) $value, $definition['length'] ?? null)),
 		};
@@ -284,8 +284,10 @@ abstract class AbstractController
 
 	/**
 	 * Normalize a list of ids (`"2,7"` or `[2, 7]`) into SMF's comma form.
+	 * The lower bound defaults to 0 and is lowered where negative ids are
+	 * legitimate — the board access lists, where -1 stands for Guests.
 	 */
-	protected function intList($value, string $field): string
+	protected function intList($value, string $field, int $min = 0): string
 	{
 		$values = is_array($value) ? $value : explode(',', (string) $value);
 		$ids    = [];
@@ -297,7 +299,7 @@ abstract class AbstractController
 				continue;
 			}
 
-			$ids[] = $this->integer($item, $field, 0, PHP_INT_MAX);
+			$ids[] = $this->integer($item, $field, $min, PHP_INT_MAX);
 		}
 
 		return implode(',', array_values(array_unique($ids)));

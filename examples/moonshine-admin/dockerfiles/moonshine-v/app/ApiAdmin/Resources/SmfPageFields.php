@@ -66,6 +66,12 @@ final class SmfPageFields
                 Number::make(__('smf_forum.fields.board.num_topics'), 'num_topics'),
                 Number::make(__('smf_forum.fields.board.num_posts'), 'num_posts'),
                 Number::make(__('smf_forum.fields.board.order'), 'order'),
+                Text::make(__('smf_forum.fields.board.member_groups'), 'member_groups')->changePreview(
+                    fn ($value) => self::accessGroupPreview($resource, $value),
+                ),
+                Text::make(__('smf_forum.fields.board.deny_member_groups'), 'deny_member_groups')->changePreview(
+                    fn ($value) => self::accessGroupPreview($resource, $value),
+                ),
             ],
             '/topics' => [
                 ID::make(__('smf_forum.fields.id'), 'id'),
@@ -133,6 +139,16 @@ final class SmfPageFields
                     ]),
                 Text::make(__('smf_forum.fields.board.name'), 'name')->required(),
                 Textarea::make(__('smf_forum.fields.board.description'), 'description'),
+                Select::make(__('smf_forum.fields.board.member_groups'), 'member_groups')
+                    ->multiple()
+                    ->options(fn () => $resource->accessGroupOptions())
+                    // SMF's board editor pre-checks Guests and Regular Members
+                    // on a fresh form; the API applies the same default when
+                    // the field is omitted entirely.
+                    ->default([-1, 0]),
+                Select::make(__('smf_forum.fields.board.deny_member_groups'), 'deny_member_groups')
+                    ->multiple()
+                    ->options(fn () => $resource->accessGroupOptions()),
             ],
             '/topics' => [
                 Select::make(__('smf_forum.fields.topic.board'), 'board')->options(fn () => $resource->boardOptions())->native()->required(),
@@ -175,6 +191,8 @@ final class SmfPageFields
                 Number::make(__('smf_forum.fields.board.parent'), 'parent')->changePreview(fn ($value) => $resource->boardLink((int) $value)),
                 Text::make(__('smf_forum.fields.board.name'), 'name'), Text::make(__('smf_forum.fields.board.description'), 'description'),
                 Number::make(__('smf_forum.fields.board.num_topics'), 'num_topics'), Number::make(__('smf_forum.fields.board.num_posts'), 'num_posts'), Number::make(__('smf_forum.fields.board.order'), 'order'),
+                Text::make(__('smf_forum.fields.board.member_groups'), 'member_groups')->changePreview(fn ($value) => self::accessGroupPreview($resource, $value)),
+                Text::make(__('smf_forum.fields.board.deny_member_groups'), 'deny_member_groups')->changePreview(fn ($value) => self::accessGroupPreview($resource, $value)),
             ],
             '/topics' => [
                 ID::make(__('smf_forum.fields.id'), 'id'),
@@ -195,6 +213,22 @@ final class SmfPageFields
             ],
             default => $generated,
         };
+    }
+
+    /**
+     * Board access lists arrive from the API as arrays of group ids; render
+     * them as labelled (linked) group names.
+     */
+    private static function accessGroupPreview(object $resource, mixed $value): string
+    {
+        $ids = array_values(array_filter(
+            (array) $value,
+            static fn ($id): bool => $id !== null && (string) $id !== '',
+        ));
+
+        return collect(array_map(intval(...), $ids))
+            ->map(fn (int $id) => $resource->accessGroupLink($id))
+            ->implode(' ');
     }
 
     /**

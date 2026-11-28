@@ -51,6 +51,8 @@ return [
             'num_topics' => 'Topics',
             'num_posts' => 'Posts',
             'order' => 'Order',
+            'member_groups' => 'Access groups',
+            'deny_member_groups' => 'Denied groups',
         ],
 
         'topic' => [
@@ -87,5 +89,10 @@ return [
         '1' => 'Protected',
         '2' => 'Requestable',
         '3' => 'Free',
+    ],
+
+    'group' => [
+        // Group id -1 has no membergroups row: these are SMF's virtual guests.
+        'guests' => 'Guests',
     ],
 ];

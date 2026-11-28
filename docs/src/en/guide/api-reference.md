@@ -176,6 +176,8 @@ Writable fields: `name` (required), `description` (required), `order`, `can_coll
 | `num_topics` | int | Number of topics |
 | `num_posts` | int | Number of posts |
 | `order` | int | Position among the sibling boards (0-based) |
+| `member_groups` | int[] | Groups allowed to see the board; `-1` stands for Guests |
+| `deny_member_groups` | int[] | Groups explicitly denied access |
 
 | Method | Path | Permission / notes |
 | --- | --- | --- |
@@ -187,7 +189,7 @@ Writable fields: `name` (required), `description` (required), `order`, `can_coll
 | `PATCH` | `boards/{id}` | `manage_boards`; only the supplied fields change |
 | `DELETE` | `boards/{id}` | `manage_boards`; the child boards move to `?move_children_to=<id>` or are deleted with the board |
 
-Writable fields: `name` (required), `description` (required), `category`, `parent`, `order`, `id_profile`, `id_theme`, `override_theme`, `count_posts`, `member_groups`, `deny_member_groups`, `redirect`. The SMF column names `id_cat`, `id_parent` and `board_order` are accepted as aliases. A parent board has to live in the same category as the board itself.
+Writable fields: `name` (required), `description` (required), `category`, `parent`, `order`, `id_profile`, `id_theme`, `override_theme`, `count_posts`, `member_groups`, `deny_member_groups`, `redirect`. The SMF column names `id_cat`, `id_parent` and `board_order` are accepted as aliases. A parent board has to live in the same category as the board itself. The access lists take group ids (`"2,7"` or `[2, 7]`), where `-1` stands for Guests; on `POST`, `member_groups` defaults to `[‑1, 0]` (Guests and Regular Members), the same default SMF's board editor applies.
 
 ## Members { #members }
 
