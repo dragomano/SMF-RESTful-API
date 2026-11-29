@@ -12,7 +12,7 @@
 #   - drops the mariadb-client sandbox marker (the dump is a trusted artifact)
 #   - SMF version strings                    -> $SMF_VERSION
 #   - session URLs (avatar/smiley/theme/...) -> $FORUM_URL
-#   - the seeded RESTful API key             -> $SMF_API_KEY
+#   - the seeded RESTful API key hash        -> sha256 of $SMF_API_KEY
 set -eu
 
 template=${1:-./dump.sql}
@@ -27,13 +27,15 @@ if [ ! -f "$template" ]; then
 	exit 1
 fi
 
+api_key_hash=$(printf '%s' "$SMF_API_KEY" | sha256sum | cut -d' ' -f1)
+
 sed -E \
 	-e '/^\/\*M!999999/d' \
 	-e 's/(window\.smfVersion = \\?"SMF )[0-9][0-9.]*/\1'"$SMF_VERSION"'/' \
 	-e 's/(\\"version\\":\\"SMF )[0-9][0-9.]*/\1'"$SMF_VERSION"'/' \
 	-e "s/('smfVersion',[[:space:]]*')[0-9][0-9.]*/\1$SMF_VERSION/" \
 	-e "s|http://localhost|$FORUM_URL|g" \
-	-e "s|smf-dev-key-0001|$SMF_API_KEY|g" \
+	-e "s|__SMF_API_KEY_HASH__|$api_key_hash|g" \
 	"$template" > "$target"
 
 printf 'Database dump rendered for SMF %s (forum %s).\n' "$SMF_VERSION" "$FORUM_URL"

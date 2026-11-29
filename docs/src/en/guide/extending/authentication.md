@@ -36,7 +36,7 @@ The handler runs on every request, so keep it fast. It may also reject the reque
 
 The built-in authenticator accepts the key from `Authorization: Bearer <key>`, the `X-API-Key` header, or the `api_key` request parameter — in that order of preference. After authentication the full SMF user context is restored (`$user_info`, `allowedTo()`, `{query_see_board}`).
 
-The key is matched against the map stored in the mod settings, where each token points to a member id. A missing key, an unknown key and a key whose member no longer exists or is not fully activated (`is_activated = 1`) all answer `401` with the error code `unauthorized`.
+The key is hashed and matched against the digests stored in the mod settings, where each digest points to a member id; the raw token is never stored. A missing key, an unknown key and a key whose member no longer exists or is not fully activated (`is_activated = 1`) all answer `401` with the error code `unauthorized`.
 
 !!! note "Keys belong to members, not to permissions"
 

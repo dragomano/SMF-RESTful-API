@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use SMF\API\ApiException;
+use SMF\API\ApiKeys;
 use SMF\API\Authenticator;
 use SMF\API\Request;
 use Testo\Assert;
@@ -41,7 +42,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['good-token' => 5]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('good-token'), 'member' => 5]]);
 
         $exception = $this->authenticateFailure(
             Environment::request('GET', [], ['api_key' => 'wrong-token'])
@@ -55,7 +56,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
         $GLOBALS['api_rows']                = [self::MEMBER];
 
         $auth = new Authenticator();
@@ -81,7 +82,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
 
         // Duplicate primary group, an empty entry, and the admin group (1).
         $GLOBALS['api_rows'] = [['additional_groups' => '2,,3,1'] + self::MEMBER];
@@ -98,7 +99,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys']             = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys']             = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
         $GLOBALS['modSettings']['board_manager_groups'] = '2,7';
         $GLOBALS['api_rows']                            = [self::MEMBER];
 
@@ -114,7 +115,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys']             = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys']             = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
         $GLOBALS['modSettings']['board_manager_groups'] = '7,8';
         $GLOBALS['api_rows']                            = [self::MEMBER];
 
@@ -128,7 +129,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
         $GLOBALS['api_rows']                = [['id_group' => 1] + self::MEMBER];
 
         $auth = new Authenticator();
@@ -156,7 +157,7 @@ final class AuthenticatorTest
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['secret-token' => 5]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('secret-token'), 'member' => 5]]);
         $GLOBALS['api_rows']                = [['is_activated' => 0] + self::MEMBER];
 
         $exception = $this->authenticateFailure(
@@ -213,21 +214,76 @@ final class AuthenticatorTest
         Assert::same($this->extractKey(Environment::request()), '');
     }
 
-    public function resolvesKeysAgainstTheStoredMap(): void
+    public function resolvesKeysAgainstTheStoredHashes(): void
     {
         Environment::reset();
 
-        $GLOBALS['modSettings']['api_keys'] = json_encode(['abc' => 7]);
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('abc'), 'member' => 7],
+            ['hash' => ApiKeys::hash('str'), 'member' => 9],
+        ]);
 
         Assert::same($this->resolveKey('abc'), 7);
-        Assert::null($this->resolveKey('nope'));
-
-        // A string member id in the map is cast to int.
-        $GLOBALS['modSettings']['api_keys'] = '{"str":"9"}';
         Assert::same($this->resolveKey('str'), 9);
+        Assert::null($this->resolveKey('nope'));
+        Assert::null($this->resolveKey(''));
+
+        // The stored digest must never work as a bearer token on its own.
+        Assert::null($this->resolveKey(ApiKeys::hash('abc')));
 
         $GLOBALS['modSettings']['api_keys'] = 'not-json';
         Assert::null($this->resolveKey('abc'));
+    }
+
+    public function authenticatesAgainstTheHashedFormat(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($auth->id(), 5);
+    }
+
+    public function doesNotAcceptTheStoredDigestAsAToken(): void
+    {
+        Environment::reset();
+
+        $hash = ApiKeys::hash('secret-token');
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => $hash, 'member' => 5],
+        ]);
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $exception = $this->authenticateFailure(
+            Environment::request('GET', [], ['api_key' => $hash])
+        );
+
+        Assert::same($exception->getStatusCode(), 401);
+        Assert::same($exception->getMessage(), 'Invalid API key');
+    }
+
+    public function rejectsLegacyPlaintextKeys(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = json_encode(['legacy-token' => 5]);
+        $GLOBALS['api_rows']                = [self::MEMBER];
+
+        $exception = $this->authenticateFailure(
+            Environment::request('GET', [], ['api_key' => 'legacy-token'])
+        );
+
+        Assert::same($exception->getStatusCode(), 401);
+        Assert::same($exception->getMessage(), 'Invalid API key');
+        // The legacy storage is not read or rewritten.
+        Assert::same($GLOBALS['modSettings']['api_keys'], json_encode(['legacy-token' => 5]));
     }
 
     private function authenticateFailure(Request $request): ApiException

@@ -38,3 +38,26 @@
 		margin-left: auto;
 	}
 }
+
+/* A stored key is represented by its digest fingerprint. */
+.api_fingerprint {
+	font-family: monospace;
+}
+
+/* A row whose key is generated when the form is saved. */
+.api_pending {
+	color: #666;
+	font-style: italic;
+}
+
+/* The one-time list of freshly generated tokens. */
+.api_new_keys {
+	margin: 0;
+	padding-left: 1.5em;
+}
+
+.api_new_key {
+	font-family: monospace;
+	font-size: 1.05em;
+	word-break: break-all;
+}

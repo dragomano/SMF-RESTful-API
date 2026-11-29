@@ -2726,7 +2726,7 @@ INSERT INTO `smf_settings` VALUES
 ('allow_guestAccess','1'),
 ('allow_hideOnline','1'),
 ('api_enabled','1'),
-('api_keys','{\"smf-dev-key-0001\":1}'),
+('api_keys','{\"format\":\"smf-api-keys-v2\",\"keys\":[{\"hash\":\"__SMF_API_KEY_HASH__\",\"member\":1}]}'),
 ('attachmentCheckExtensions','0'),
 ('attachmentDirFileLimit','1000'),
 ('attachmentDirSizeLimit','10240'),

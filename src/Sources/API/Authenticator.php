@@ -18,8 +18,7 @@ if (! defined('SMF'))
  * isAllowedTo(), allowedTo() and {query_see_board} behave exactly as they would
  * for a logged-in browser session.
  *
- * Keys live in $modSettings['api_keys'] as a JSON object mapping the opaque
- * token to an id_member: {"7f3c...": 12, "a19b...": 1}.
+ * Only a hash of each key is kept; see ApiKeys for the storage format.
  */
 class Authenticator
 {
@@ -110,25 +109,11 @@ class Authenticator
 	}
 
 	/**
-	 * Match the token against the configured key map without leaking timing.
+	 * Match the token against the stored hashes without leaking timing.
 	 */
 	private function resolveKey(string $key): ?int
 	{
-		global $modSettings;
-
-		$map = json_decode($modSettings['api_keys'] ?? '', true);
-
-		if (! is_array($map)) {
-			return null;
-		}
-
-		foreach ($map as $storedKey => $idMember) {
-			if (hash_equals((string) $storedKey, $key)) {
-				return (int) $idMember;
-			}
-		}
-
-		return null;
+		return (new ApiKeys())->resolve($key);
 	}
 
 	private function loadMember(int $idMember): array

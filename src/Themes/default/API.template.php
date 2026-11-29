@@ -11,12 +11,33 @@ if (! defined('SMF'))
 	die('No direct access...');
 
 /**
- * The API settings page: the "enabled" switch plus a table-based editor for
- * the token => member map, with client-side add / remove / generate helpers.
+ * The API settings page: the "enabled" switch, a one-time reveal of freshly
+ * generated keys, and a table-based editor for the existing (hashed) keys.
  */
 function template_api_settings(): void
 {
 	global $context, $txt, $modSettings;
+
+	// A token exists in readable form only in the response that created it.
+	if (! empty($context['api_new_keys'])) {
+		echo '
+	<div class="cat_bar">
+		<h3 class="catbg">', $txt['api_keys_created_title'], '</h3>
+	</div>
+	<div class="windowbg noup">
+		<p>', $txt['api_keys_created_info'], '</p>
+		<ul class="api_new_keys">';
+
+		foreach ($context['api_new_keys'] as $key) {
+			echo '
+			<li><code class="api_new_key">', $key['token'], '</code>
+				<span class="smalltext">(', $txt['api_keys_created_member'], ': ', (int) $key['member'], ')</span></li>';
+		}
+
+		echo '
+		</ul>
+	</div>';
+	}
 
 	echo '
 	<form action="', $context['post_url'], '" method="post" accept-charset="', $context['character_set'], '" id="api_settings">';
@@ -49,7 +70,7 @@ function template_api_settings(): void
 		<table class="table_grid" id="api_keys_table">
 			<thead>
 				<tr class="title_bar">
-					<th class="lefttext">', $txt['api_keys_token'], '</th>
+					<th class="lefttext">', $txt['api_keys_key'], '</th>
 					<th class="lefttext" style="width: 16ex; white-space: nowrap">', $txt['api_keys_member'], '</th>
 					<th class="centertext" style="width: 30ex; white-space: nowrap">', $txt['api_keys_actions'], '</th>
 				</tr>
@@ -57,12 +78,27 @@ function template_api_settings(): void
 			<tbody id="api_keys_body">';
 
 	foreach ($context['api_keys'] as $key) {
+		$hash   = (string) ($key['hash'] ?? '');
+		$member = (int) ($key['member'] ?? 0);
+
 		echo '
 				<tr class="windowbg">
-					<td class="api_cell_token"><input type="text" class="api_token" name="api_key_token[]" value="', $key['token'], '" size="40" required></td>
-					<td class="api_cell_member"><input type="number" min="1" name="api_key_member[]" value="', $key['member'], '" required></td>
+					<td class="api_cell_token">';
+
+		if ($hash === '') {
+			echo '
+						<span class="api_pending">', $txt['api_keys_pending'], '</span>
+						<input type="hidden" name="api_key_hash[]" value="">';
+		} else {
+			echo '
+						<code class="api_fingerprint">', substr($hash, 0, 12), '&hellip;</code>
+						<input type="hidden" name="api_key_hash[]" value="', $hash, '">';
+		}
+
+		echo '
+					</td>
+					<td class="api_cell_member"><input type="number" min="1" name="api_key_member[]" value="', $member > 0 ? (string) $member : '', '" required></td>
 					<td class="centertext api_cell_actions" style="white-space: nowrap">
-						<button type="button" class="button api_gen">', $txt['api_keys_generate'], '</button>
 						<button type="button" class="button api_del">', $txt['api_keys_remove'], '</button>
 					</td>
 				</tr>';
@@ -86,15 +122,10 @@ function template_api_settings(): void
 	echo /** @lang text */ '
 	<script>
 	(function () {
-		function apiToken() {
-			const b = new Uint8Array(16);
-			(window.crypto || window.msCrypto).getRandomValues(b);
-			return Array.prototype.map.call(b, function (x) {
-				return ("0" + x.toString(16)).slice(-2);
-			}).join("");
-		}
+		var pendingText = ', json_encode($txt['api_keys_pending'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ';
+		var removeText  = ', json_encode($txt['api_keys_remove'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ';
 
-		const body = document.getElementById("api_keys_body");
+		const body  = document.getElementById("api_keys_body");
 		const empty = document.getElementById("api_keys_empty");
 
 		function refreshEmpty() {
@@ -105,12 +136,43 @@ function template_api_settings(): void
 		document.getElementById("api_add_key").addEventListener("click", function () {
 			const tr = document.createElement("tr");
 			tr.className = "windowbg";
-			tr.innerHTML = \'<td class="api_cell_token"><input type="text" class="api_token" name="api_key_token[]" size="40" required></td>\'
-				+ \'<td class="api_cell_member"><input type="number" min="1" name="api_key_member[]" required></td>\'
-				+ \'<td class="centertext api_cell_actions" style="white-space: nowrap"><button type="button" class="button api_gen">', $txt['api_keys_generate'], '</button> \'
-				+ \'<button type="button" class="button api_del">', $txt['api_keys_remove'], '</button></td>\';
+
+			const tokenCell = document.createElement("td");
+			tokenCell.className = "api_cell_token";
+			const pending = document.createElement("span");
+			pending.className = "api_pending";
+			pending.textContent = pendingText;
+			const hash = document.createElement("input");
+			hash.type = "hidden";
+			hash.name = "api_key_hash[]";
+			hash.value = "";
+			tokenCell.appendChild(pending);
+			tokenCell.appendChild(hash);
+
+			const memberCell = document.createElement("td");
+			memberCell.className = "api_cell_member";
+			const member = document.createElement("input");
+			member.type = "number";
+			member.min = "1";
+			member.name = "api_key_member[]";
+			member.required = true;
+			memberCell.appendChild(member);
+
+			const actionsCell = document.createElement("td");
+			actionsCell.className = "centertext api_cell_actions";
+			actionsCell.style.whiteSpace = "nowrap";
+			const remove = document.createElement("button");
+			remove.type = "button";
+			remove.className = "button api_del";
+			remove.textContent = removeText;
+			actionsCell.appendChild(remove);
+
+			tr.appendChild(tokenCell);
+			tr.appendChild(memberCell);
+			tr.appendChild(actionsCell);
+
 			body.insertBefore(tr, empty);
-			tr.querySelector(".api_token").value = apiToken();
+			member.focus();
 			refreshEmpty();
 		});
 
@@ -118,8 +180,6 @@ function template_api_settings(): void
 			if (e.target.classList.contains("api_del")) {
 				e.target.closest("tr").remove();
 				refreshEmpty();
-			} else if (e.target.classList.contains("api_gen")) {
-				e.target.closest("tr").querySelector(".api_token").value = apiToken();
 			}
 		});
 	})();

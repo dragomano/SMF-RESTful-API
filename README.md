@@ -28,8 +28,9 @@ request to its own router. A resource is addressed as
 1. Install the released package through *Admin → Package Manager*.
 2. Open *Admin → Configuration → Modification Settings → RESTful API*.
 3. Tick **Enable the API** — while it is off every endpoint answers `503`.
-4. Add an API key: each key is an opaque token bound to a member id, and every
-   request made with that key acts with that member's permissions.
+4. Create an API key: choose the member it should act as and save. The token is
+   shown once — copy it immediately, because only its hash is stored and it
+   cannot be recovered later.
 
 ```bash
 curl -H 'Authorization: Bearer YOUR_KEY' \

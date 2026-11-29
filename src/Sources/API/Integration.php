@@ -148,10 +148,16 @@ class Integration
 		loadTemplate('API');
 		loadCSSFile('api.css', ['default_theme' => true, 'minimize' => true], 'smf_api');
 
+		$keys = new ApiKeys();
+
 		$context['page_title']   = $context['settings_title'] = $txt['api_title'];
 		$context['post_url']     = $scripturl . '?action=admin;area=modsettings;save;sa=api';
 		$context['sub_template'] = 'api_settings';
-		$context['api_keys']     = $this->decodeKeys();
+		$context['api_keys']     = $keys->rows();
+
+		// Tokens created by the previous save are revealed exactly once.
+		$context['api_new_keys'] = $_SESSION['api_new_keys'] ?? [];
+		unset($_SESSION['api_new_keys']);
 
 		if (isset($_GET['save'])) {
 			checkSession();
@@ -164,32 +170,13 @@ class Integration
 	}
 
 	/**
-	 * Decode the stored token => member map into rows for the editor.
+	 * Persist the enable switch and rebuild the key list from the table rows.
 	 *
-	 * @return array<int, array{token: string, member: int}>
-	 */
-	private function decodeKeys(): array
-	{
-		global $modSettings;
-
-		$map = json_decode($modSettings['api_keys'] ?? '', true);
-
-		if (! is_array($map)) {
-			return [];
-		}
-
-		$rows = [];
-		foreach ($map as $token => $idMember) {
-			$rows[] = ['token' => (string) $token, 'member' => (int) $idMember];
-		}
-
-		return $rows;
-	}
-
-	/**
-	 * Persist the enable switch and rebuild the token => member map from the
-	 * table rows. Valid rows are always saved; malformed ones are reported and
-	 * the submitted input is kept so a typo can never lock everyone out silently.
+	 * Rows carrying a hash are existing keys; a row without one is a new key,
+	 * generated when the form saves. New tokens are generated only when every
+	 * row is valid, so a typo never leaves the admin with keys they never saw.
+	 * The raw tokens are handed to the next page through the session and shown
+	 * once; only their hashes are stored.
 	 *
 	 * @return bool True on a clean save, false when some rows were rejected.
 	 */
@@ -197,43 +184,79 @@ class Integration
 	{
 		global $context, $txt;
 
-		$tokens  = (array) ($_POST['api_key_token'] ?? []);
+		$hashes  = (array) ($_POST['api_key_hash'] ?? []);
 		$members = (array) ($_POST['api_key_member'] ?? []);
-		$map     = [];
-		$rows    = [];
+		$entries = [];
 		$invalid = false;
 
-		foreach ($tokens as $i => $token) {
-			$token    = trim((string) $token);
+		// Union of both arrays: a row can arrive with a hash but no member field.
+		foreach (array_keys($hashes + $members) as $i) {
+			$hash     = trim((string) ($hashes[$i] ?? ''));
 			$idMember = (int) ($members[$i] ?? 0);
 
 			// A blank row (e.g. an "add" the admin left empty) is dropped.
-			if ($token === '' && $idMember === 0) {
+			if ($hash === '' && $idMember === 0) {
 				continue;
 			}
 
-			// Preserve the submitted row so a reload keeps what the admin typed.
-			$rows[] = ['token' => $token, 'member' => $idMember];
+			$validHash = $hash !== '' && ApiKeys::isHash($hash);
 
-			if ($token === '' || $idMember <= 0) {
+			if (($hash !== '' && ! $validHash) || $idMember <= 0) {
 				$invalid = true;
-				continue;
 			}
 
-			$map[$token] = $idMember;
+			$entries[] = [
+				'hash'   => $validHash ? $hash : '',
+				'member' => $idMember,
+				'new'    => $hash === '' && $idMember > 0,
+			];
+		}
+
+		$created = [];
+
+		if (! $invalid) {
+			foreach ($entries as &$entry) {
+				if (! $entry['new']) {
+					continue;
+				}
+
+				$token = ApiKeys::generate();
+
+				$entry['hash'] = ApiKeys::hash($token);
+				$entry['new']  = false;
+				$created[]     = ['token' => $token, 'member' => $entry['member']];
+			}
+			unset($entry);
+		}
+
+		$saved = [];
+
+		foreach ($entries as $entry) {
+			// On an invalid form a new row has no hash yet; it is kept in the
+			// editor but not persisted until the whole form passes validation.
+			if ($entry['hash'] !== '' && $entry['member'] > 0) {
+				$saved[] = ['hash' => $entry['hash'], 'member' => $entry['member']];
+			}
 		}
 
 		updateSettings([
 			'api_enabled' => empty($_POST['api_enabled']) ? 0 : 1,
-			'api_keys'    => json_encode($map),
+			'api_keys'    => ApiKeys::encode($saved),
 		]);
 
 		// Some rows were malformed: stay on the page, flag them and keep the input.
 		if ($invalid) {
 			$context['error_message'] = $txt['api_keys_invalid'];
-			$context['api_keys']      = $rows;
+			$context['api_keys']      = array_map(
+				static fn (array $entry): array => ['hash' => $entry['hash'], 'member' => $entry['member']],
+				$entries
+			);
 
 			return false;
+		}
+
+		if ($created !== []) {
+			$_SESSION['api_new_keys'] = $created;
 		}
 
 		return true;

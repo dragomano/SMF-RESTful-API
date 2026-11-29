@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use SMF\API\ApiKeys;
 use SMF\API\Integration;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -136,13 +137,32 @@ final class IntegrationTest
         Assert::same($config[0][1], 'api_enabled');
     }
 
-    public function settingsBuildsTheEditorContextFromTheStoredKeys(): void
+    public function settingsIgnoresALegacyPlaintextMap(): void
     {
         Environment::reset();
 
-        // A string member id (as JSON may carry) makes the (int) cast observable;
-        // two rows guard against the list being truncated.
         $GLOBALS['modSettings']['api_keys'] = '{"token-a":"5","token-b":9}';
+
+        (new Integration())->settings();
+
+        // There is no compatibility path: the old map is neither read nor
+        // rewritten.
+        Assert::same($GLOBALS['context']['api_keys'], []);
+        Assert::same($GLOBALS['context']['api_new_keys'], []);
+        Assert::same($GLOBALS['modSettings']['api_keys'], '{"token-a":"5","token-b":9}');
+        Assert::false(isset($GLOBALS['api_updated_settings']));
+    }
+
+    public function settingsBuildsTheEditorFromTheHashedFormat(): void
+    {
+        Environment::reset();
+
+        $rows = [
+            ['hash' => ApiKeys::hash('token-a'), 'member' => 5],
+            ['hash' => ApiKeys::hash('token-b'), 'member' => 9],
+        ];
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode($rows);
 
         (new Integration())->settings();
 
@@ -153,12 +173,12 @@ final class IntegrationTest
             $GLOBALS['context']['post_url'],
             'https://example.test/index.php?action=admin;area=modsettings;save;sa=api'
         );
-        Assert::same($GLOBALS['context']['api_keys'], [
-            ['token' => 'token-a', 'member' => 5],
-            ['token' => 'token-b', 'member' => 9],
-        ]);
+        Assert::same($GLOBALS['context']['api_keys'], $rows);
+        Assert::same($GLOBALS['context']['api_new_keys'], []);
         Assert::contains($GLOBALS['api_languages_loaded'], 'API');
         Assert::contains($GLOBALS['api_templates_loaded'], 'API');
+
+        Assert::false(isset($GLOBALS['api_updated_settings']));
     }
 
     public function settingsReturnsAnEmptyKeyListForMalformedStorage(): void
@@ -170,16 +190,32 @@ final class IntegrationTest
         (new Integration())->settings();
 
         Assert::same($GLOBALS['context']['api_keys'], []);
+        Assert::same($GLOBALS['modSettings']['api_keys'], 'not-json');
     }
 
-    public function settingsSavesTheKeyMapAndRedirects(): void
+    public function settingsRevealsTheKeysCreatedByThePreviousSaveOnlyOnce(): void
+    {
+        Environment::reset();
+
+        $created = [['token' => ApiKeys::generate(), 'member' => 7]];
+        $_SESSION['api_new_keys'] = $created;
+
+        (new Integration())->settings();
+
+        Assert::same($GLOBALS['context']['api_new_keys'], $created);
+        Assert::false(isset($_SESSION['api_new_keys']));
+    }
+
+    public function settingsPreservesAnExistingHashedKeyAndRedirects(): void
     {
         Environment::reset();
 
         $_GET['save'] = '';
 
-        // Surrounding whitespace on the token must be trimmed before storage.
-        $_POST['api_key_token']  = ['  token-a  '];
+        $hash = ApiKeys::hash('token-a');
+
+        // Surrounding whitespace on the hash must be trimmed before storage.
+        $_POST['api_key_hash']   = ['  ' . $hash . '  '];
         $_POST['api_key_member'] = ['5'];
 
         $redirected = false;
@@ -195,8 +231,92 @@ final class IntegrationTest
         Assert::true($GLOBALS['api_check_session']);
         Assert::same($GLOBALS['api_updated_settings'], [
             'api_enabled' => 0,
-            'api_keys'    => json_encode(['token-a' => 5]),
+            'api_keys'    => ApiKeys::encode([['hash' => $hash, 'member' => 5]]),
         ]);
+        Assert::false(isset($_SESSION['api_new_keys']));
+    }
+
+    public function settingsGeneratesANewKeyAndRevealsItExactlyOnce(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        // No hash means a new row; member 5 asks for a generated key.
+        $_POST['api_key_hash']   = [''];
+        $_POST['api_key_member'] = ['5'];
+
+        $redirected = false;
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException $exception) {
+            $redirected = str_starts_with($exception->getMessage(), 'redirect:');
+        }
+
+        Assert::true($redirected);
+
+        $created = $_SESSION['api_new_keys'] ?? [];
+        Assert::same(count($created), 1);
+        Assert::same($created[0]['member'], 5);
+        Assert::same(strlen($created[0]['token']), 64);
+        Assert::true(ApiKeys::isHash($created[0]['token']));
+
+        $expected = [['hash' => ApiKeys::hash($created[0]['token']), 'member' => 5]];
+
+        // The database receives the digest only — never the token that was shown.
+        Assert::same(json_decode($GLOBALS['modSettings']['api_keys'], true)['keys'], $expected);
+        Assert::false(str_contains($GLOBALS['modSettings']['api_keys'], $created[0]['token']));
+    }
+
+    public function settingsGeneratesOnlyForNewRowsAndKeepsExistingHashes(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        $existing = ApiKeys::hash('existing');
+
+        $_POST['api_key_hash']   = [$existing, ''];
+        $_POST['api_key_member'] = ['5', '9'];
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException) {
+        }
+
+        $created = $_SESSION['api_new_keys'] ?? [];
+        Assert::same(count($created), 1);
+        Assert::same($created[0]['member'], 9);
+
+        Assert::same(json_decode($GLOBALS['modSettings']['api_keys'], true)['keys'], [
+            ['hash' => $existing, 'member' => 5],
+            ['hash' => ApiKeys::hash($created[0]['token']), 'member' => 9],
+        ]);
+    }
+
+    public function settingsAcceptsAScalarHashFieldFromAMalformedRequest(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        $hash = ApiKeys::hash('token-a');
+
+        // A hand-crafted request can send a scalar instead of the array the
+        // form produces; it is cast instead of crashing the settings page.
+        $_POST['api_key_hash']   = $hash;
+        $_POST['api_key_member'] = ['5'];
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException) {
+        }
+
+        Assert::same(
+            json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'],
+            [['hash' => $hash, 'member' => 5]]
+        );
     }
 
     public function settingsStoresTheEnabledFlagWhenChecked(): void
@@ -205,7 +325,7 @@ final class IntegrationTest
 
         $_GET['save']            = '';
         $_POST['api_enabled']    = '1';
-        $_POST['api_key_token']  = ['token-a'];
+        $_POST['api_key_hash']   = [ApiKeys::hash('token-a')];
         $_POST['api_key_member'] = ['5'];
 
         try {
@@ -224,7 +344,7 @@ final class IntegrationTest
 
         // A blank row followed by a valid one: the blank is skipped (continue),
         // the valid row still gets processed.
-        $_POST['api_key_token']  = ['', 'token-b'];
+        $_POST['api_key_hash']   = ['', ApiKeys::hash('token-b')];
         $_POST['api_key_member'] = ['', '9'];
 
         $redirected = false;
@@ -236,16 +356,42 @@ final class IntegrationTest
         }
 
         Assert::true($redirected);
-        Assert::same($GLOBALS['api_updated_settings']['api_keys'], json_encode(['token-b' => 9]));
+        Assert::same(
+            $GLOBALS['api_updated_settings']['api_keys'],
+            ApiKeys::encode([['hash' => ApiKeys::hash('token-b'), 'member' => 9]])
+        );
     }
 
-    public function settingsReportsAkeyRowMissingItsMemberWithoutRedirecting(): void
+    public function settingsCanRemoveEveryKey(): void
     {
         Environment::reset();
 
         $_GET['save'] = '';
 
-        $_POST['api_key_token']  = ['token-a'];
+        $_POST['api_key_hash']   = [];
+        $_POST['api_key_member'] = [];
+
+        $redirected = false;
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException $exception) {
+            $redirected = str_starts_with($exception->getMessage(), 'redirect:');
+        }
+
+        Assert::true($redirected);
+        Assert::same(json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'], []);
+    }
+
+    public function settingsReportsAnExistingKeyRowMissingItsMemberWithoutRedirecting(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        $hash = ApiKeys::hash('token-a');
+
+        $_POST['api_key_hash']   = [$hash];
         // No member value at all → falls back to the default 0 → the row is flagged.
         $_POST['api_key_member'] = [];
 
@@ -262,10 +408,35 @@ final class IntegrationTest
         // The malformed row is reported and the submitted input is preserved.
         Assert::same($GLOBALS['context']['error_message'], 'Invalid API keys');
         Assert::same($GLOBALS['context']['api_keys'], [
-            ['token' => 'token-a', 'member' => 0],
+            ['hash' => $hash, 'member' => 0],
         ]);
-        // No valid rows here, so the stored map ends up empty.
-        Assert::same($GLOBALS['api_updated_settings']['api_keys'], json_encode([]));
+        // No valid rows here, so the stored list ends up empty.
+        Assert::same(json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'], []);
+    }
+
+    public function settingsRejectsAHashThatIsNotADigest(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        $_POST['api_key_hash']   = ['not-a-hash'];
+        $_POST['api_key_member'] = ['5'];
+
+        $threw = false;
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException) {
+            $threw = true;
+        }
+
+        Assert::false($threw);
+        Assert::same($GLOBALS['context']['error_message'], 'Invalid API keys');
+        Assert::same($GLOBALS['context']['api_keys'], [
+            ['hash' => '', 'member' => 5],
+        ]);
+        Assert::same(json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'], []);
     }
 
     public function settingsStillSavesTheValidRowsWhenAnotherRowIsInvalid(): void
@@ -276,7 +447,7 @@ final class IntegrationTest
 
         // First row is valid, second is missing its member: the valid one is
         // persisted, the bad one is reported without discarding everything.
-        $_POST['api_key_token']  = ['token-a', 'token-b'];
+        $_POST['api_key_hash']   = [ApiKeys::hash('token-a'), ApiKeys::hash('token-b')];
         $_POST['api_key_member'] = ['5', ''];
 
         $threw = false;
@@ -288,12 +459,44 @@ final class IntegrationTest
         }
 
         Assert::false($threw);
-        Assert::same($GLOBALS['api_updated_settings']['api_keys'], json_encode(['token-a' => 5]));
+        Assert::same(
+            json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'],
+            [['hash' => ApiKeys::hash('token-a'), 'member' => 5]]
+        );
         Assert::same($GLOBALS['context']['error_message'], 'Invalid API keys');
         Assert::same($GLOBALS['context']['api_keys'], [
-            ['token' => 'token-a', 'member' => 5],
-            ['token' => 'token-b', 'member' => 0],
+            ['hash' => ApiKeys::hash('token-a'), 'member' => 5],
+            ['hash' => ApiKeys::hash('token-b'), 'member' => 0],
         ]);
+    }
+
+    public function settingsDoesNotGenerateKeysWhileAnotherRowIsInvalid(): void
+    {
+        Environment::reset();
+
+        $_GET['save'] = '';
+
+        // An existing row with a broken member plus a perfectly valid new row:
+        // the new key must not be generated, because the form did not save.
+        $_POST['api_key_hash']   = [ApiKeys::hash('token-a'), ''];
+        $_POST['api_key_member'] = ['0', '5'];
+
+        $threw = false;
+
+        try {
+            (new Integration())->settings();
+        } catch (\RuntimeException) {
+            $threw = true;
+        }
+
+        Assert::false($threw);
+        Assert::false(isset($_SESSION['api_new_keys']));
+        Assert::same($GLOBALS['context']['error_message'], 'Invalid API keys');
+        Assert::same($GLOBALS['context']['api_keys'], [
+            ['hash' => ApiKeys::hash('token-a'), 'member' => 0],
+            ['hash' => '', 'member' => 5],
+        ]);
+        Assert::same(json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'], []);
     }
 
     public function suppressPostMergeZeroesTheLastMessageForApiRequests(): void

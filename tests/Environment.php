@@ -85,6 +85,7 @@ if (! function_exists('updateSettings')) {
     function updateSettings(array $changeArray): void
     {
         $GLOBALS['api_updated_settings'] = $changeArray;
+        $GLOBALS['modSettings']          = array_merge($GLOBALS['modSettings'] ?? [], $changeArray);
     }
 }
 
@@ -412,7 +413,9 @@ final class Environment
 
         self::prepareSourcedir();
 
-        $_GET = $_POST = $_REQUEST = [];
+        $_GET     = $_POST = $_REQUEST = [];
+        $_SESSION = [];
+
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['REMOTE_ADDR']    = '127.0.0.1';
 

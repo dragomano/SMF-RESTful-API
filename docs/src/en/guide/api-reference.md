@@ -27,7 +27,7 @@ Every request needs an API key; the key selects the member whose permissions app
 2. the `X-API-Key: <key>` header;
 3. the `api_key` query parameter.
 
-Keys are managed at *Admin → Configuration → Modification Settings → RESTful API*: each key is an opaque token bound to a member id. See [Custom Authentication](extending/authentication.md) for replacing the scheme with your own.
+Keys are managed at *Admin → Configuration → Modification Settings → RESTful API*: each key is bound to a member id and stored only as a hash, and the token itself is shown once when it is created. See [Custom Authentication](extending/authentication.md) for replacing the scheme with your own.
 
 Only fully activated accounts (`is_activated = 1`) can drive the API. A missing, unknown or deactivated key answers `401` with the code `unauthorized`.
 

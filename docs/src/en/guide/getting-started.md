@@ -13,7 +13,7 @@ The full endpoint list — methods, paths, permissions, writable fields and erro
 The mod ships switched off. Open *Admin → Configuration → Modification Settings → RESTful API* and:
 
 - tick **Enable the API** — while it is off every endpoint answers `503 Service Unavailable`;
-- add API keys: each key is an opaque token bound to a member id, and every request made with that key acts with that member's permissions. The page can generate a random token for you.
+- create API keys: each key is bound to a member id, and every request made with that key acts with that member's permissions. The token is generated when you save and is shown once; only its hash is stored, so copy it immediately.
 
 ```bash title="First request"
 curl -H 'Authorization: Bearer YOUR_KEY' \
