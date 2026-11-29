@@ -60,6 +60,7 @@ final class IntegrationTest
             ['integrate_admin_search', Integration::class . '::adminSearch#', false],
             ['integrate_modify_modifications', Integration::class . '::modifyModifications#', false],
             ['integrate_mdp_create_post', Integration::class . '::suppressPostMerge#', false],
+            ['integrate_allowed_to_board', Integration::class . '::denyBannedBoardPermissions#', false],
         ]);
     }
 
@@ -499,6 +500,97 @@ final class IntegrationTest
         Assert::same(json_decode($GLOBALS['api_updated_settings']['api_keys'], true)['keys'], []);
     }
 
+    public function denyBannedBoardPermissionsBlocksPostingForACannotPostBan(): void
+    {
+        Environment::reset();
+
+        if (! defined('SMF_API_REQUEST')) {
+            define('SMF_API_REQUEST', true);
+        }
+
+        $_SESSION['ban']['cannot_post'] = ['reason' => 'Spam'];
+
+        $allowed = true;
+
+        (new Integration())->denyBannedBoardPermissions($allowed, ['post_reply_any'], [1], false);
+
+        Assert::false($allowed);
+    }
+
+    public function denyBannedBoardPermissionsKeepsReadPermissions(): void
+    {
+        Environment::reset();
+
+        if (! defined('SMF_API_REQUEST')) {
+            define('SMF_API_REQUEST', true);
+        }
+
+        $_SESSION['ban']['cannot_post'] = ['reason' => 'Spam'];
+
+        $allowed = true;
+
+        (new Integration())->denyBannedBoardPermissions($allowed, ['view_boards'], [1], false);
+
+        Assert::true($allowed);
+    }
+
+    public function denyBannedBoardPermissionsHonoursWarningMute(): void
+    {
+        Environment::reset();
+
+        if (! defined('SMF_API_REQUEST')) {
+            define('SMF_API_REQUEST', true);
+        }
+
+        $GLOBALS['modSettings']['warning_mute'] = 5;
+        $GLOBALS['user_info']['warning']        = 5;
+
+        $allowed = true;
+
+        (new Integration())->denyBannedBoardPermissions($allowed, ['post_new'], [1], false);
+
+        Assert::false($allowed);
+    }
+
+    public function denyBannedBoardPermissionsKeepsPostingBelowTheWarningThreshold(): void
+    {
+        Environment::reset();
+
+        if (! defined('SMF_API_REQUEST')) {
+            define('SMF_API_REQUEST', true);
+        }
+
+        $GLOBALS['modSettings']['warning_mute'] = 5;
+        $GLOBALS['user_info']['warning']        = 4;
+
+        $allowed = true;
+
+        (new Integration())->denyBannedBoardPermissions($allowed, ['post_new'], [1], false);
+
+        Assert::true($allowed);
+    }
+
+    public function denyBannedBoardPermissionsLetsModsExtendTheDeniedList(): void
+    {
+        Environment::reset();
+
+        if (! defined('SMF_API_REQUEST')) {
+            define('SMF_API_REQUEST', true);
+        }
+
+        $_SESSION['ban']['cannot_post'] = ['reason' => 'Spam'];
+
+        $GLOBALS['api_hook_handlers']['integrate_post_ban_permissions'] = static function (array &$denied): void {
+            $denied[] = 'custom_write';
+        };
+
+        $allowed = true;
+
+        (new Integration())->denyBannedBoardPermissions($allowed, ['custom_write'], [1], false);
+
+        Assert::false($allowed);
+    }
+
     public function suppressPostMergeZeroesTheLastMessageForApiRequests(): void
     {
         Environment::reset();
@@ -508,6 +600,7 @@ final class IntegrationTest
         }
 
         $idLastMsg = 4321;
+
         (new Integration())->suppressPostMerge($idLastMsg);
 
         Assert::same($idLastMsg, 0);

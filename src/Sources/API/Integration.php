@@ -31,6 +31,10 @@ class Integration
 		// When the Merge Double Posts mod is installed, keep its browser-only
 		// redirect out of the API flow (see suppressPostMerge()).
 		add_integration_function('integrate_mdp_create_post', self::class . '::suppressPostMerge#', false);
+
+		// Board permissions are queried directly by allowedTo(), bypassing the
+		// list banPermissions() trimmed; deny them for banned API members.
+		add_integration_function('integrate_allowed_to_board', self::class . '::denyBannedBoardPermissions#', false);
 	}
 
 	/**
@@ -166,6 +170,35 @@ class Integration
 			if ($this->saveSettings()) {
 				redirectexit('action=admin;area=modsettings;sa=api');
 			}
+		}
+	}
+
+	/**
+	 * @hook integrate_allowed_to_board
+	 *
+	 * allowedTo($permission, $board) queries board permissions directly, so the
+	 * trimmed list from banPermissions() is not consulted. Deny the same board
+	 * permissions for a cannot_post ban or a warning mute.
+	 *
+	 * @param bool $allowed
+	 * @param array<int, string>|string $permissions
+	 * @param array<int, int>|int $boards
+	 * @param bool $any
+	 */
+	public function denyBannedBoardPermissions(&$allowed, $permissions, $boards, $any): void
+	{
+		if (! defined('SMF_API_REQUEST'))
+			return;
+
+		if (empty($_SESSION['ban']['cannot_post']) && ! BanChecker::isWarningMuted())
+			return;
+
+		$denied = BanChecker::DENIED_PERMISSIONS;
+
+		call_integration_hook('integrate_post_ban_permissions', [&$denied]);
+
+		if (array_intersect((array) $permissions, $denied) !== []) {
+			$allowed = false;
 		}
 	}
 

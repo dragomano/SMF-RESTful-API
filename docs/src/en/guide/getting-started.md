@@ -28,7 +28,7 @@ Out of the box you get the `categories`, `members`, `groups`, `boards`, `topics`
 
 - Reads go through a lightweight `Query` builder that respects board visibility (`{query_see_board}`) and paginates results.
 - Writes go through SMF's native functions (`createBoard`, `modifyBoard`, `deleteBoards`, and so on), so the core's permissions and business logic are honored.
-- The client authenticates with an API key (the `Authorization: Bearer ...` header, `X-API-Key`, or the `api_key` parameter), after which the mod restores the full SMF user context (`$user_info`, permissions, `allowedTo()`, `{query_see_board}`) — exactly as it would for an authenticated browser session.
+- The client authenticates with an API key (the `Authorization: Bearer ...` header, `X-API-Key`, or the `api_key` parameter), after which the mod restores the full SMF user context (`$user_info`, permissions, `allowedTo()`, `{query_see_board}`) — exactly as it would for an authenticated browser session, including SMF's ban rules.
 
 Every collection is paginated with `limit` (1–100, default 25) and `offset`; every answer carries the resource in `data` and, for collections, pagination metadata in `meta`.
 

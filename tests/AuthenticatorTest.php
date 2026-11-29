@@ -26,6 +26,7 @@ final class AuthenticatorTest
         'id_post_group'     => '4',
         'additional_groups' => '',
         'is_activated'      => '1',
+        'warning'           => '0',
     ];
 
     public function rejectsARequestWithoutAkey(): void
@@ -284,6 +285,266 @@ final class AuthenticatorTest
         Assert::same($exception->getMessage(), 'Invalid API key');
         // The legacy storage is not read or rewritten.
         Assert::same($GLOBALS['modSettings']['api_keys'], json_encode(['legacy-token' => 5]));
+    }
+
+    public function marksCannotPostBansInTheSession(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [
+            self::MEMBER,
+            $this->banRow(['cannot_post' => '1', 'reason' => 'Spam']),
+        ];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($auth->id(), 5);
+        Assert::true(isset($_SESSION['ban']['cannot_post']));
+        Assert::same($_SESSION['ban']['cannot_post']['reason'], 'Spam');
+        Assert::same($_SESSION['ban']['cannot_post']['ids'], [1]);
+        Assert::same($_SESSION['ban']['id_member'], 5);
+    }
+
+    public function rejectsACannotAccessBanWithAJsonFriendly403(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        // 11 is an activated member marked as banned; the active ban decides.
+        $GLOBALS['api_rows'] = [
+            ['is_activated' => '11'] + self::MEMBER,
+            $this->banRow(['cannot_access' => '1', 'reason' => 'Cheating']),
+        ];
+
+        $exception = $this->authenticateFailure(
+            Environment::request('GET', [], ['api_key' => 'secret-token'])
+        );
+
+        Assert::same($exception->getStatusCode(), 403);
+        Assert::same($exception->getMessage(), 'You are banned from using the API: Cheating');
+        Assert::false(isset($_SESSION['ban']['cannot_access']));
+        Assert::false(isset($GLOBALS['api_load_permissions']));
+        Assert::same($GLOBALS['user_info']['id'], 0);
+    }
+
+    public function rejectsACannotLoginBan(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [
+            self::MEMBER,
+            $this->banRow(['cannot_login' => '1', 'reason' => 'Suspended']),
+        ];
+
+        $exception = $this->authenticateFailure(
+            Environment::request('GET', [], ['api_key' => 'secret-token'])
+        );
+
+        Assert::same($exception->getStatusCode(), 403);
+        Assert::same($exception->getMessage(), 'You are banned from using the API: Suspended');
+    }
+
+    public function letsAnAdminBypassBans(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [
+            ['id_group' => '1'] + self::MEMBER,
+            $this->banRow(['cannot_access' => '1', 'cannot_post' => '1']),
+        ];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($auth->id(), 5);
+        Assert::true($GLOBALS['user_info']['is_admin']);
+        Assert::false(isset($_SESSION['ban']['cannot_access']));
+        Assert::false(isset($_SESSION['ban']['cannot_post']));
+    }
+
+    public function clearsTheBootBanStateForTheApiMember(): void
+    {
+        Environment::reset();
+
+        $_SESSION['ban']['cannot_post'] = ['reason' => 'stale boot ban'];
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::false(isset($_SESSION['ban']['cannot_post']));
+        Assert::same($_SESSION['ban']['id_member'], 5);
+    }
+
+    public function loadsTheWarningBeforePermissionsAreApplied(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [['warning' => '7'] + self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($GLOBALS['user_info']['warning'], 7);
+        Assert::same($GLOBALS['api_permissions_warning'], 7);
+    }
+
+    public function acceptsAnActivatedBannedMemberWhenNoBanIsActive(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        // The stale is_activated flag (e.g. after the ban expired) is not
+        // enough on its own: the active ban rows decide.
+        $GLOBALS['api_rows'] = [['is_activated' => '11'] + self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($auth->id(), 5);
+    }
+
+    public function defaultsTheWarningToZero(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [array_diff_key(self::MEMBER, ['warning' => true])];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        Assert::same($GLOBALS['user_info']['warning'], 0);
+        Assert::same($GLOBALS['api_permissions_warning'], 0);
+    }
+
+    public function fallsBackToTheServerAddressForIpBanChecks(): void
+    {
+        Environment::reset();
+
+        // No $user_info['ip'] was set by the test bootstrap yet.
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        $banQueries = $this->banQueries();
+
+        Assert::same($banQueries[0]['params']['ip'], '203.0.113.9');
+    }
+
+    public function fallsBackToTheBanCheckIpForTheSecondAddress(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['user_info']['ip'] = '203.0.113.5';
+        $_SERVER['BAN_CHECK_IP']    = '198.51.100.7';
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        $banQueries = $this->banQueries();
+
+        Assert::same($banQueries[0]['params']['ip'], '203.0.113.5');
+        Assert::same($banQueries[0]['params']['ip2'], '198.51.100.7');
+    }
+
+    public function checksBansAgainstTheRequestIp(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['user_info']['ip']  = '203.0.113.5';
+        $GLOBALS['user_info']['ip2'] = '198.51.100.7';
+        $_SERVER['BAN_CHECK_IP']     = '192.0.2.2';
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [
+            self::MEMBER,
+            $this->banRow(['cannot_post' => '1']),
+        ];
+
+        $auth = new Authenticator();
+        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+
+        $banQueries = $this->banQueries();
+
+        Assert::same(count($banQueries), 1);
+        Assert::same($banQueries[0]['params']['ip'], '203.0.113.5');
+        // The user context value (BAN_CHECK_IP) wins over the server fallback.
+        Assert::same($banQueries[0]['params']['ip2'], '198.51.100.7');
+        Assert::true(isset($_SESSION['ban']['cannot_post']));
+    }
+
+    /**
+     * @return array<int, array{query: string, params: array<string, mixed>}>
+     */
+    private function banQueries(): array
+    {
+        return array_values(array_filter(
+            $GLOBALS['api_queries'],
+            static fn (array $query): bool => str_contains($query['query'], '{db_prefix}ban_items')
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private function banRow(array $overrides = []): array
+    {
+        return $overrides + [
+            'id_ban'        => '1',
+            'cannot_access' => '0',
+            'cannot_login'  => '0',
+            'cannot_post'   => '0',
+            'reason'        => '',
+        ];
     }
 
     private function authenticateFailure(Request $request): ApiException

@@ -128,7 +128,15 @@ if (! function_exists('build_query_board')) {
 if (! function_exists('loadPermissions')) {
     function loadPermissions(): void
     {
-        $GLOBALS['api_load_permissions'] = true;
+        $GLOBALS['api_load_permissions']    = true;
+        $GLOBALS['api_permissions_warning'] = $GLOBALS['user_info']['warning'] ?? null;
+    }
+}
+
+if (! function_exists('host_from_ip')) {
+    function host_from_ip(string $ip): string
+    {
+        return $GLOBALS['api_host'] ?? '';
     }
 }
 
@@ -313,7 +321,10 @@ final class Environment
      */
     public static function reset(): void
     {
-        $GLOBALS['modSettings'] = [];
+        $GLOBALS['modSettings'] = [
+            // Tests do not need a reverse-DNS lookup unless they opt into it.
+            'disableHostnameLookup' => 1,
+        ];
         $GLOBALS['user_info']   = ['id' => 0, 'is_admin' => false, 'name' => 'Tester', 'email' => 'tester@example.test'];
         $GLOBALS['context']     = [];
         $GLOBALS['scripturl']   = 'https://example.test/index.php';
@@ -356,6 +367,8 @@ final class Environment
         $GLOBALS['api_approve_posts']       = [];
         $GLOBALS['api_move_topics']         = [];
         $GLOBALS['api_hashed']              = [];
+        $GLOBALS['api_host']                = '';
+        $GLOBALS['api_permissions_warning'] = null;
 
         // Database fakes: rows feed db_fetch_assoc (FIFO), api_total feeds the
         // COUNT read, and api_num_rows(_queue) drives EXISTS checks.
@@ -373,7 +386,15 @@ final class Environment
         $GLOBALS['api_register_result']            = 0;
         $GLOBALS['api_delete_membergroups_result'] = true;
 
-        unset($GLOBALS['api_auth_hook_id'], $GLOBALS['api_check_session'], $GLOBALS['api_updated_settings'], $GLOBALS['api_routes_hook']);
+        unset(
+            $GLOBALS['api_auth_hook_id'],
+            $GLOBALS['api_check_session'],
+            $GLOBALS['api_updated_settings'],
+            $GLOBALS['api_routes_hook'],
+            $GLOBALS['api_load_permissions'],
+            $GLOBALS['api_build_query_board'],
+            $_SESSION['ban'],
+        );
 
         $GLOBALS['smcFunc'] = [
             'db_query' => static function (string $identifier, string $query, array $params = []): object {

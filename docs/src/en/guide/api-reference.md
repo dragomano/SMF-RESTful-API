@@ -29,7 +29,7 @@ Every request needs an API key; the key selects the member whose permissions app
 
 Keys are managed at *Admin → Configuration → Modification Settings → RESTful API*: each key is bound to a member id and stored only as a hash, and the token itself is shown once when it is created. See [Custom Authentication](extending/authentication.md) for replacing the scheme with your own.
 
-Only fully activated accounts (`is_activated = 1`) can drive the API. A missing, unknown or deactivated key answers `401` with the code `unauthorized`.
+Only activated accounts can drive the API. A missing or unknown key answers `401` with the code `unauthorized`. An account with an active `cannot_access` or `cannot_login` ban answers `403` (`forbidden`). A `cannot_post` ban or a warning mute keeps read access but rejects the writes SMF itself would deny (posting, moderation, management); administrators are not banned.
 
 ### Version prefix { #version-prefix }
 
@@ -126,7 +126,7 @@ Collections add pagination metadata:
 | `204` | The request succeeded and has no body (`DELETE` operations) |
 | `400` | The request was malformed or a field was invalid (`bad_request`) |
 | `401` | The key is missing, unknown or belongs to a deactivated account (`unauthorized`) |
-| `403` | The member lacks the permission for the operation (`forbidden`) |
+| `403` | The member lacks the permission, or a ban prevents the operation (`forbidden`) |
 | `404` | The resource or the endpoint does not exist (`not_found`) |
 | `405` | The path exists, but not for this method (`method_not_allowed`) |
 | `429` | Rate limited by a third-party hook (`too_many_requests`) |
