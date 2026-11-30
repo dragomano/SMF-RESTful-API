@@ -231,6 +231,60 @@ final class TopicControllerTest
         Assert::true($GLOBALS['api_create_post'][0][1]['is_approved']);
     }
 
+    public function storeQueuesTheTopicForAWarningModeratedMember(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['postmod_active']   = 1;
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 5;
+
+        $GLOBALS['api_rows']        = [self::STRING_ROW];
+        $GLOBALS['api_permissions'] = ['post_new'];
+        $GLOBALS['api_num_rows']    = 1;
+
+        $request = Environment::request('POST', ['board' => 5, 'subject' => 'Q', 'body' => 'Body']);
+        (new TopicController($request))->store([]);
+
+        Assert::false($GLOBALS['api_create_post'][0][0]['approved']);
+        Assert::false($GLOBALS['api_create_post'][0][1]['is_approved']);
+    }
+
+    public function storeApprovesTheTopicForAWarningModeratedMemberWhenPostmodIsInactive(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 5;
+
+        $GLOBALS['api_rows']        = [self::STRING_ROW];
+        $GLOBALS['api_permissions'] = ['post_new'];
+        $GLOBALS['api_num_rows']    = 1;
+
+        $request = Environment::request('POST', ['board' => 5, 'subject' => 'Q', 'body' => 'Body']);
+        (new TopicController($request))->store([]);
+
+        Assert::true($GLOBALS['api_create_post'][0][0]['approved']);
+    }
+
+    public function storeApprovesTheTopicBelowTheWarningModerateThreshold(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['postmod_active']   = 1;
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 4;
+
+        $GLOBALS['api_rows']        = [self::STRING_ROW];
+        $GLOBALS['api_permissions'] = ['post_new'];
+        $GLOBALS['api_num_rows']    = 1;
+
+        $request = Environment::request('POST', ['board' => 5, 'subject' => 'Q', 'body' => 'Body']);
+        (new TopicController($request))->store([]);
+
+        Assert::true($GLOBALS['api_create_post'][0][0]['approved']);
+    }
+
     public function storeIsRefusedWhenTheMemberCannotPostThere(): void
     {
         Environment::reset();

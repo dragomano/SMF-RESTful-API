@@ -10,6 +10,7 @@
 namespace SMF\API\Controllers;
 
 use SMF\API\ApiException;
+use SMF\API\BanChecker;
 use SMF\API\Query;
 use SMF\API\Response;
 
@@ -147,13 +148,19 @@ class TopicController extends AbstractController
 
 		preparsecode($preparedBody);
 
-		// Mirror Post.php: with post moderation on, members who only hold the
-		// "unapproved" permission have their topic queued for approval.
+		// Mirror Post.php: with post moderation on, members above
+		// warning_moderate or holding only the "unapproved" permission have
+		// their topic queued for approval.
 		$becomesApproved = true;
 		if (
 			! empty($modSettings['postmod_active'])
-			&& ! allowedTo('post_new', $board)
-			&& allowedTo('post_unapproved_topics', $board)
+			&& (
+				BanChecker::isWarningModerated()
+				|| (
+					! allowedTo('post_new', $board)
+					&& allowedTo('post_unapproved_topics', $board)
+				)
+			)
 		) {
 			$becomesApproved = false;
 		}

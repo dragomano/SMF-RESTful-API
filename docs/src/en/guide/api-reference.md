@@ -30,7 +30,7 @@ A query-string token (`?api_key=...`) is deliberately not accepted: URLs are rec
 
 Keys are managed at *Admin → Configuration → Modification Settings → RESTful API*: each key is bound to a member id and stored only as a hash, and the token itself is shown once when it is created. See [Custom Authentication](extending/authentication.md) for replacing the scheme with your own.
 
-Only activated accounts can drive the API. A missing or unknown key answers `401` with the code `unauthorized`. An account with an active `cannot_access` or `cannot_login` ban answers `403` (`forbidden`). A `cannot_post` ban or a warning mute keeps read access but rejects the writes SMF itself would deny (posting, moderation, management); administrators are not banned.
+Only activated accounts can drive the API. A missing or unknown key answers `401` with the code `unauthorized`. An account with an active `cannot_access` or `cannot_login` ban answers `403` (`forbidden`). A `cannot_post` ban or a warning mute keeps read access but rejects the writes SMF itself would deny (posting, moderation, management); administrators are not banned. With post moderation enabled (`postmod_active`), a member above the `warning_moderate` threshold creates topics and posts as unapproved through the API, exactly as in the browser.
 
 ### Version prefix { #version-prefix }
 

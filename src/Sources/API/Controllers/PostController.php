@@ -10,6 +10,7 @@
 namespace SMF\API\Controllers;
 
 use SMF\API\ApiException;
+use SMF\API\BanChecker;
 use SMF\API\Query;
 use SMF\API\Response;
 
@@ -153,12 +154,18 @@ class PostController extends AbstractController
 
 		preparsecode($preparedBody);
 
-		// Queue for approval when the member only holds "unapproved" rights.
+		// Queue for approval when the member is above warning_moderate or only
+		// holds "unapproved" rights.
 		$becomesApproved = true;
 		if (
 			! empty($modSettings['postmod_active'])
-			&& ! allowedTo('post_reply_any', $board)
-			&& ! ($isStarter && allowedTo('post_reply_own', $board))
+			&& (
+				BanChecker::isWarningModerated()
+				|| (
+					! allowedTo('post_reply_any', $board)
+					&& ! ($isStarter && allowedTo('post_reply_own', $board))
+				)
+			)
 		) {
 			$becomesApproved = false;
 		}

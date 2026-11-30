@@ -70,6 +70,17 @@ class BanChecker
 	}
 
 	/**
+	 * Whether the member is above the warning_moderate threshold.
+	 */
+	public static function isWarningModerated(): bool
+	{
+		global $user_info, $modSettings;
+
+		return ! empty($modSettings['warning_moderate'])
+			&& (int) $modSettings['warning_moderate'] <= (int) ($user_info['warning'] ?? 0);
+	}
+
+	/**
 	 * @param array<string, mixed> $member Members row with id_member and email_address.
 	 * @return array{
 	 *     cannot_access: bool,

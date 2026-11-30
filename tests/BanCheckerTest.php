@@ -18,6 +18,23 @@ final class BanCheckerTest
         'email_address' => 'alice@example.test',
     ];
 
+    public function detectsTheWarningModerateThreshold(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+
+        $GLOBALS['user_info']['warning'] = 5;
+        Assert::true(BanChecker::isWarningModerated());
+
+        $GLOBALS['user_info']['warning'] = 4;
+        Assert::false(BanChecker::isWarningModerated());
+
+        $GLOBALS['modSettings']['warning_moderate'] = 0;
+        $GLOBALS['user_info']['warning'] = 10;
+        Assert::false(BanChecker::isWarningModerated());
+    }
+
     public function returnsNoRestrictionsWhenNoBanMatches(): void
     {
         Environment::reset();

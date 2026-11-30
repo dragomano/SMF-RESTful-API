@@ -270,6 +270,67 @@ final class PostControllerTest
         Assert::same(Environment::readResponse($response)['payload']['data']['approved'], true);
     }
 
+    public function storeQueuesTheReplyForAWarningModeratedMember(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['postmod_active']   = 1;
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 5;
+        $GLOBALS['api_permissions']                 = ['post_reply_any'];
+
+        $GLOBALS['api_rows'] = [
+            ['id_board' => '2', 'locked' => '0', 'id_member_started' => '5', 'subject' => 'Topic'],
+            ['approved' => '0'] + self::MESSAGE_ROW,
+        ];
+
+        $request  = Environment::request('POST', ['topic' => '7', 'body' => 'My reply']);
+        $response = (new PostController($request))->store([]);
+
+        Assert::same(Environment::readResponse($response)['payload']['data']['approved'], false);
+        Assert::same($GLOBALS['api_create_post'][0][0]['approved'], false);
+        Assert::same($GLOBALS['api_create_post'][0][1]['is_approved'], false);
+    }
+
+    public function storeApprovesTheReplyForAWarningModeratedMemberWhenPostmodIsInactive(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 5;
+        $GLOBALS['api_permissions']                 = ['post_reply_any'];
+
+        $GLOBALS['api_rows'] = [
+            ['id_board' => '2', 'locked' => '0', 'id_member_started' => '5', 'subject' => 'Topic'],
+            self::MESSAGE_ROW,
+        ];
+
+        $request  = Environment::request('POST', ['topic' => '7', 'body' => 'My reply']);
+        $response = (new PostController($request))->store([]);
+
+        Assert::same(Environment::readResponse($response)['payload']['data']['approved'], true);
+    }
+
+    public function storeApprovesTheReplyBelowTheWarningModerateThreshold(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['postmod_active']   = 1;
+        $GLOBALS['modSettings']['warning_moderate'] = 5;
+        $GLOBALS['user_info']['warning']            = 4;
+        $GLOBALS['api_permissions']                 = ['post_reply_any'];
+
+        $GLOBALS['api_rows'] = [
+            ['id_board' => '2', 'locked' => '0', 'id_member_started' => '5', 'subject' => 'Topic'],
+            self::MESSAGE_ROW,
+        ];
+
+        $request  = Environment::request('POST', ['topic' => '7', 'body' => 'My reply']);
+        $response = (new PostController($request))->store([]);
+
+        Assert::same(Environment::readResponse($response)['payload']['data']['approved'], true);
+    }
+
     public function storeApprovesAstarterUsingReplyOwnWithPostmodActive(): void
     {
         Environment::reset();
