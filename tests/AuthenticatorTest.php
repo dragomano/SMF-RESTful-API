@@ -46,7 +46,7 @@ final class AuthenticatorTest
         $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([['hash' => ApiKeys::hash('good-token'), 'member' => 5]]);
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => 'wrong-token'])
+            Environment::request('GET', [], [], ['X-Api-Key' => 'wrong-token'])
         );
 
         Assert::same($exception->getStatusCode(), 401);
@@ -61,7 +61,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($auth->id(), 5);
         Assert::same($auth->member()['member_name'], 'alice');
@@ -89,7 +89,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [['additional_groups' => '2,,3,1'] + self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         // [2,4] + [2,3,1] → filtered, int-cast, de-duplicated, re-indexed.
         Assert::same($GLOBALS['user_info']['groups'], [2, 4, 3, 1]);
@@ -105,7 +105,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                            = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         // Not an admin, but group 2 is a configured board manager group.
         Assert::false($GLOBALS['user_info']['is_admin']);
@@ -121,7 +121,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                            = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::false($GLOBALS['user_info']['can_manage_boards']);
     }
@@ -134,7 +134,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                = [['id_group' => 1] + self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::true($auth->isAdmin());
         Assert::true($GLOBALS['user_info']['is_admin']);
@@ -162,7 +162,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                = [['is_activated' => 0] + self::MEMBER];
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => 'secret-token'])
+            Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token'])
         );
 
         Assert::same($exception->getStatusCode(), 401);
@@ -208,11 +208,30 @@ final class AuthenticatorTest
             $this->extractKey(Environment::request('GET', [], [], ['X-Api-Key' => '  api-key-header  '])),
             'api-key-header'
         );
+        // A query-string token is deliberately ignored.
         Assert::same(
             $this->extractKey(Environment::request('GET', [], ['api_key' => '  query-token  '])),
-            'query-token'
+            ''
         );
         Assert::same($this->extractKey(Environment::request()), '');
+    }
+
+    public function ignoresAQueryStringKey(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['modSettings']['api_keys'] = ApiKeys::encode([
+            ['hash' => ApiKeys::hash('secret-token'), 'member' => 5],
+        ]);
+
+        $GLOBALS['api_rows'] = [self::MEMBER];
+
+        $exception = $this->authenticateFailure(
+            Environment::request('GET', [], ['api_key' => 'secret-token'])
+        );
+
+        Assert::same($exception->getStatusCode(), 401);
+        Assert::same($exception->getMessage(), 'Missing API key');
     }
 
     public function resolvesKeysAgainstTheStoredHashes(): void
@@ -246,7 +265,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($auth->id(), 5);
     }
@@ -263,7 +282,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [self::MEMBER];
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => $hash])
+            Environment::request('GET', [], [], ['X-Api-Key' => $hash])
         );
 
         Assert::same($exception->getStatusCode(), 401);
@@ -278,7 +297,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows']                = [self::MEMBER];
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => 'legacy-token'])
+            Environment::request('GET', [], [], ['X-Api-Key' => 'legacy-token'])
         );
 
         Assert::same($exception->getStatusCode(), 401);
@@ -301,7 +320,7 @@ final class AuthenticatorTest
         ];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($auth->id(), 5);
         Assert::true(isset($_SESSION['ban']['cannot_post']));
@@ -325,7 +344,7 @@ final class AuthenticatorTest
         ];
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => 'secret-token'])
+            Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token'])
         );
 
         Assert::same($exception->getStatusCode(), 403);
@@ -349,7 +368,7 @@ final class AuthenticatorTest
         ];
 
         $exception = $this->authenticateFailure(
-            Environment::request('GET', [], ['api_key' => 'secret-token'])
+            Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token'])
         );
 
         Assert::same($exception->getStatusCode(), 403);
@@ -370,7 +389,7 @@ final class AuthenticatorTest
         ];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($auth->id(), 5);
         Assert::true($GLOBALS['user_info']['is_admin']);
@@ -391,7 +410,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::false(isset($_SESSION['ban']['cannot_post']));
         Assert::same($_SESSION['ban']['id_member'], 5);
@@ -408,7 +427,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [['warning' => '7'] + self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($GLOBALS['user_info']['warning'], 7);
         Assert::same($GLOBALS['api_permissions_warning'], 7);
@@ -427,7 +446,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [['is_activated' => '11'] + self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($auth->id(), 5);
     }
@@ -443,7 +462,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [array_diff_key(self::MEMBER, ['warning' => true])];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         Assert::same($GLOBALS['user_info']['warning'], 0);
         Assert::same($GLOBALS['api_permissions_warning'], 0);
@@ -463,7 +482,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         $banQueries = $this->banQueries();
 
@@ -484,7 +503,7 @@ final class AuthenticatorTest
         $GLOBALS['api_rows'] = [self::MEMBER];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         $banQueries = $this->banQueries();
 
@@ -510,7 +529,7 @@ final class AuthenticatorTest
         ];
 
         $auth = new Authenticator();
-        $auth->authenticate(Environment::request('GET', [], ['api_key' => 'secret-token']));
+        $auth->authenticate(Environment::request('GET', [], [], ['X-Api-Key' => 'secret-token']));
 
         $banQueries = $this->banQueries();
 

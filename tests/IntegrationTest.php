@@ -64,6 +64,25 @@ final class IntegrationTest
         ]);
     }
 
+    public function hooksDropsALegacyQueryStringKeyBeforeItIsLogged(): void
+    {
+        Environment::reset();
+
+        $_GET = ['action' => 'api', 'api_key' => 'secret-key'];
+
+        (new Integration())->hooks();
+
+        Assert::false(isset($_GET['api_key']));
+        Assert::same($_GET['action'], 'api');
+
+        // Other actions are untouched.
+        $_GET = ['action' => 'admin', 'api_key' => 'keep-me'];
+
+        (new Integration())->hooks();
+
+        Assert::same($_GET['api_key'], 'keep-me');
+    }
+
     public function autoloadMapsTheNamespaceToItsDirectory(): void
     {
         Environment::reset();

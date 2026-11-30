@@ -28,7 +28,7 @@ description: RESTful JSON API для SMF 2.1 — полноценный REST-и�
 
     ---
 
-    API-ключ через `Authorization: Bearer`, `X-API-Key` или параметр `api_key`. После аутентификации восстанавливается полный контекст пользователя SMF (`$user_info`, `allowedTo()`, `{query_see_board}`).
+    API-ключ через заголовок `Authorization: Bearer` или `X-API-Key`. После аутентификации восстанавливается полный контекст пользователя SMF (`$user_info`, `allowedTo()`, `{query_see_board}`).
 
 -   **Чистые URL опционально**
 

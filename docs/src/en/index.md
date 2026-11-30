@@ -28,7 +28,7 @@ Use [Getting Started](guide/getting-started.md) for the overview, the [API Refer
 
     ---
 
-    API key via `Authorization: Bearer`, `X-API-Key`, or `api_key` parameter. After authentication the full SMF user context (`$user_info`, `allowedTo()`, `{query_see_board}`) is restored.
+    API key via the `Authorization: Bearer` or `X-API-Key` header. After authentication the full SMF user context (`$user_info`, `allowedTo()`, `{query_see_board}`) is restored.
 
 -   **Clean URLs optional**
 

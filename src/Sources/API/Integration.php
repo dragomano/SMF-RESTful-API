@@ -22,6 +22,14 @@ class Integration
 {
 	public function hooks(): void
 	{
+		// A legacy client may still send ?api_key=... to the API action. Drop it
+		// before writeLog() copies $_GET into log_online, so a rejected query
+		// key is not stored in the forum database. Proxy/access logs are outside
+		// the mod's control: clients must send the key in a header.
+		if (($_GET['action'] ?? '') === 'api') {
+			unset($_GET['api_key']);
+		}
+
 		add_integration_function('integrate_autoload', self::class . '::autoload#', false);
 		add_integration_function('integrate_actions', self::class . '::actions#', false);
 		add_integration_function('integrate_admin_areas', self::class . '::adminAreas#', false);

@@ -89,8 +89,10 @@ class Authenticator
 	}
 
 	/**
-	 * Pull the token from the Authorization header, a dedicated header, or the
-	 * query string, in that order of preference.
+	 * Pull the token from the Authorization header or the X-API-Key header.
+	 *
+	 * A query-string token is deliberately unsupported: URLs end up in access
+	 * logs and in SMF's log_online table, which would expose the raw key.
 	 */
 	private function extractKey(Request $request): string
 	{
@@ -106,7 +108,7 @@ class Authenticator
 			return trim($header);
 		}
 
-		return trim((string) $request->query('api_key', ''));
+		return '';
 	}
 
 	/**

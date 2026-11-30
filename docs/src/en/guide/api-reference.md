@@ -21,11 +21,12 @@ With a rewrite rule in place the same resource is addressed as `/api/v1/members/
 
 ### Authentication { #authentication }
 
-Every request needs an API key; the key selects the member whose permissions apply. It is taken from the first source that is present:
+Every request needs an API key; the key selects the member whose permissions apply. It is sent in one of these headers:
 
 1. the `Authorization: Bearer <key>` header;
-2. the `X-API-Key: <key>` header;
-3. the `api_key` query parameter.
+2. the `X-API-Key: <key>` header.
+
+A query-string token (`?api_key=...`) is deliberately not accepted: URLs are recorded by web servers and stored in SMF's own online log, which would expose the raw key.
 
 Keys are managed at *Admin → Configuration → Modification Settings → RESTful API*: each key is bound to a member id and stored only as a hash, and the token itself is shown once when it is created. See [Custom Authentication](extending/authentication.md) for replacing the scheme with your own.
 

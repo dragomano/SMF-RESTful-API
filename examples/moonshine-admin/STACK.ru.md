@@ -56,7 +56,7 @@ curl -H "X-API-Key: smf-dev-key-0001" https://localhost:8443/api/v1/members
 curl -H "X-API-Key: smf-dev-key-0001" "https://localhost:8443/index.php?action=api;path=v1/members"
 ```
 
-Ресурсы: `categories`, `boards`, `topics`, `posts` (вложены в темы), `members`, `groups` (GET/POST/PUT/PATCH/DELETE). Авторизация: заголовок `Authorization: Bearer ...`, `X-API-Key` или параметр `api_key`. Ключи и переключатель `api_enabled` меняются в админке: **Admin → Configuration → Modification Settings → RESTful API**.
+Ресурсы: `categories`, `boards`, `topics`, `posts` (вложены в темы), `members`, `groups` (GET/POST/PUT/PATCH/DELETE). Авторизация: заголовок `Authorization: Bearer ...` или `X-API-Key`. Ключи и переключатель `api_enabled` меняются в админке: **Admin → Configuration → Modification Settings → RESTful API**.
 
 ## Что можно писать в API
 

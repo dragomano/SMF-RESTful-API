@@ -56,7 +56,7 @@ curl -H "X-API-Key: smf-dev-key-0001" https://localhost:8443/api/v1/members
 curl -H "X-API-Key: smf-dev-key-0001" "https://localhost:8443/index.php?action=api;path=v1/members"
 ```
 
-Resources: `categories`, `boards`, `topics`, `posts` (nested under topics), `members`, `groups` (GET/POST/PUT/PATCH/DELETE). Authentication: the `Authorization: Bearer ...` header, `X-API-Key`, or the `api_key` query parameter. Keys and the `api_enabled` switch live in the forum admin: **Admin → Configuration → Modification Settings → RESTful API**.
+Resources: `categories`, `boards`, `topics`, `posts` (nested under topics), `members`, `groups` (GET/POST/PUT/PATCH/DELETE). Authentication: the `Authorization: Bearer ...` header or `X-API-Key`. Keys and the `api_enabled` switch live in the forum admin: **Admin → Configuration → Modification Settings → RESTful API**.
 
 ## What the API accepts on write
 
