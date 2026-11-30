@@ -1,12 +1,12 @@
 {
     "autoload": {
         "psr-4": {
-            "SMF\\API\\": "src\\Sources\\API"
+            "SMF\\API\\": "src/Sources/API/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "tests"
+            "Tests\\": "tests/"
         }
     },
     "require": {
