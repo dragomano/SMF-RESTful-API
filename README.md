@@ -39,11 +39,12 @@ curl -H 'Authorization: Bearer YOUR_KEY' \
 
 ## Examples
 
-Want to see the API in action? [examples/moonshine-admin](examples/moonshine-admin/README.md)
-holds a self-contained Docker Compose stack: an SMF 2.1.8 forum with this mod
-pre-installed and a [MoonShine V](https://github.com/moonshine-software/v)
-admin panel managing the forum through the API — members, groups, categories,
-boards, topics and drag-and-drop ordering, no manual panel setup.
+Both Docker Compose examples boot an SMF 2.1.8 forum with this mod
+pre-installed. They manage members, groups, categories, boards and topics
+through the API, including drag-and-drop ordering for categories and boards.
+
+- [MoonShine V admin panel](examples/moonshine-admin/README.md)
+- [FastAPI and Vue admin panel](examples/fastapi-admin/README.md)
 
 ## Resources
 

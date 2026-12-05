@@ -1,0 +1,33 @@
+@import 'sceditor/minified/themes/content/default.min.css';
+
+html {
+  color-scheme: dark;
+  background: var(--editor-background);
+  --editor-background: #0e1929;
+  --editor-text: #e7eef9;
+  --editor-muted: #a7bad1;
+  --editor-accent: #98e3eb;
+  --editor-raised: #182841;
+  --editor-line: #526785;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --editor-background: #f9fbfe;
+  --editor-text: #152840;
+  --editor-muted: #435b76;
+  --editor-raised: #e8f0fa;
+  --editor-line: #6b819b;
+}
+
+html, body, p, code:before, table {
+  font: 14px/1.6 "Segoe UI", system-ui, sans-serif;
+  color: var(--editor-text);
+}
+
+body.placeholder::before { color: var(--editor-muted); }
+a { color: var(--editor-accent); }
+img { max-width: 100%; height: auto; }
+code { background: var(--editor-raised); color: var(--editor-text); white-space: pre-wrap; }
+blockquote { background: var(--editor-raised); border-color: var(--editor-line); }
+blockquote cite, table, td { border-color: var(--editor-line); }

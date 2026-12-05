@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+/compose.override.yaml
+__pycache__/
+.venv/
+node_modules/
+dist/

@@ -1,0 +1,50 @@
+name: smf-fastapi-admin
+
+services:
+  db:
+    extends:
+      file: ../moonshine-admin/compose.yaml
+      service: db
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+
+  php:
+    extends:
+      file: ../moonshine-admin/compose.yaml
+      service: php
+
+  nginx:
+    extends:
+      file: ../moonshine-admin/compose.yaml
+      service: nginx
+    ports: !override
+      - "127.0.0.1:${NGINX_HTTP_PORT:-8185}:80"
+      - "127.0.0.1:${NGINX_HTTPS_PORT:-8543}:443"
+
+  mod-build:
+    extends:
+      file: ../moonshine-admin/compose.yaml
+      service: mod-build
+
+  panel:
+    build: .
+    environment:
+      FORUM_URL: ${FORUM_URL:?Copy .env.example to .env first}
+      SMF_API_URL: http://nginx:8081/api/v1/
+      SMF_API_KEY: ${SMF_API_KEY:?Set SMF_API_KEY in .env}
+      PANEL_PASSWORD: ${PANEL_PASSWORD:?Set PANEL_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8180}:8000"
+    depends_on:
+      nginx:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  data:
+  web:
