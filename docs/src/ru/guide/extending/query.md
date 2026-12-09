@@ -35,11 +35,11 @@ description: Fluent-построитель Query, режимы выборки (p
 - `$this->writableColumns($schema, $full, $aliases)` — сбор изменяемых полей из тела: при `$full = true` (PUT) требует все поля из `$schema`, не помеченные `optional`, при `false` (PATCH) оставляет только присланные (пустой PATCH → 400).
 - `$this->boolean($value)` — приведение значения тела к `bool` (принимает `true/false`, `1/0`, `"yes"/"no"`, `"on"/"off"`).
 - `$this->noContent()` — пустой ответ `204` для успешных операций без тела (обычно `DELETE`).
-- личность и права — из глобального `$user_info` (его настраивает `Authenticator`), проверки — штатным `allowedTo()` / `$user_info['is_admin']`.
+- идентичность и права — из глобального `$user_info` (его настраивает `Authenticator`), проверки — штатным `allowedTo()` / `$user_info['is_admin']`.
 
 ### Схема изменяемых полей { #the-writable-field-schema }
 
-`writableColumns()` сопоставляет тело запроса с колонками SMF через схему — имя поля => описание. Ниже схема встроенного ресурса `categories`, её можно сравнить с `CategoryController`:
+`writableColumns()` сопоставляет тело запроса с колонками SMF через схему — имя поля => описание. Ниже — схема встроенного ресурса `categories`, её можно сравнить с `CategoryController`:
 
 ```php title="schema"
 <?php declare(strict_types=1);

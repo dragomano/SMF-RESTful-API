@@ -3,7 +3,7 @@
 [English version](README.md)
 
 Пример запускает в Docker форум SMF 2.1.8 с модом RESTful API и панель на
-Python, FastAPI и Vue 3. Он использует те же сервисы форума и демоданные,
+Python, FastAPI и Vue 3. Он использует те же сервисы форума и демо-данные,
 что и [MoonShine](../moonshine-admin/README.ru.md), в отдельном проекте
 Compose со своими томами БД и форума.
 
