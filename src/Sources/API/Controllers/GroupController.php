@@ -77,7 +77,7 @@ class GroupController extends AbstractController
 		if (! allowedTo('admin_forum')) {
 			$where[] = 'id_group != {int:moderator_group}';
 
-			$queryParams['moderator_group'] = 3;
+			$queryParams['moderator_group'] = self::MODERATOR_GROUP;
 		}
 
 		$query = (new Query())
@@ -105,7 +105,7 @@ class GroupController extends AbstractController
 		if (
 			$row === null
 			|| (! allowedTo('manage_membergroups') && (int) $row['hidden'] !== 0)
-			|| (! allowedTo('admin_forum') && (int) $row['id_group'] === 3)
+			|| (! allowedTo('admin_forum') && (int) $row['id_group'] === self::MODERATOR_GROUP)
 		) {
 			throw ApiException::notFound('Group not found');
 		}
@@ -264,6 +264,12 @@ class GroupController extends AbstractController
 			throw ApiException::forbidden('Only administrators can delete protected member groups');
 		}
 
+		// The same groups deleteMembergroups() protects; refusing here keeps the
+		// answer in step with the "deletable" flag of the group resource.
+		if (! $this->isDeletable($row)) {
+			throw ApiException::badRequest('This member group cannot be deleted');
+		}
+
 		require_once($sourcedir . '/Subs-Membergroups.php');
 
 		$result = deleteMembergroups([$id]);
@@ -293,7 +299,30 @@ class GroupController extends AbstractController
 			'hidden'       => (int) $row['hidden'],
 			'parent'       => (int) $row['id_parent'],
 			'tfa_required' => (bool) $row['tfa_required'],
+			// Read-only: membership in the moderator group follows from
+			// moderating a board, and some groups are never deleted.
+			'assignable'   => (int) $row['id_group'] !== self::MODERATOR_GROUP,
+			'deletable'    => $this->isDeletable($row),
 		];
+	}
+
+	/**
+	 * Whether the group may be deleted: deleteMembergroups() protects the
+	 * built-in administrator, moderator and newbie groups and, for everyone
+	 * but administrators, the protected ones as well.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	private function isDeletable(array $row): bool
+	{
+		$id        = (int) $row['id_group'];
+		$protected = [1, self::MODERATOR_GROUP, 4];
+
+		if ((int) $row['group_type'] === 1 && ! allowedTo('admin_forum')) {
+			$protected[] = $id;
+		}
+
+		return ! in_array($id, $protected, true);
 	}
 
 	/**

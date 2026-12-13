@@ -30,6 +30,12 @@ abstract class AbstractController
 	/** Default page size when the client does not ask for one. */
 	protected const DEFAULT_LIMIT = 25;
 
+	/**
+	 * SMF's built-in "Moderator" group. Members get it implicitly when they
+	 * moderate a board, and SMF's own profile never offers it as a choice.
+	 */
+	protected const MODERATOR_GROUP = 3;
+
 	public function __construct(protected Request $request) {}
 
 	protected function response(): Response

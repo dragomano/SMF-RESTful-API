@@ -25,5 +25,10 @@ final class {{ className }} extends RestFormPage
 {{ formLayout }}
         ]);
     }
+
+    protected function modifyDeleteButton(\MoonShine\Contracts\UI\ActionButtonContract $button): \MoonShine\Contracts\UI\ActionButtonContract
+    {
+        return \App\ApiAdmin\Resources\SmfPageFields::deleteButton($this->getResourceOrFail(), $button);
+    }
 {{ rulesMethod }}
 }

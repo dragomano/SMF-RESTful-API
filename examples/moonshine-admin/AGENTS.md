@@ -120,3 +120,11 @@ Logs: `docker compose logs -f moonshine-seed` (first boot),
   `field-parent-wrapper` / `data-reactive-column` markers (like
   `Reactivity::reactive()` adds), or the client can't swap the HTML and the
   watcher dies with "Unknown Error".
+- The member form's group selects follow the API: `groupOptions()` skips the
+  groups flagged `assignable: false` (the moderator group, whose members are
+  the board moderators), while `groupLink()` still names every group. Records
+  flagged `deletable: false` (the built-in Administrator, Moderator and Newbie
+  groups) get no Delete button on the index, detail and form pages and no bulk
+  checkbox — the guard is `SmfPageFields::deleteButton()` /
+  `withoutUndeletableRows()` wired into the page stubs.
+

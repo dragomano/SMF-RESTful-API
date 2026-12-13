@@ -485,9 +485,77 @@ final class MemberControllerTest
             self::MEMBER_ROW,
         ];
 
-        (new MemberController(Environment::request('PATCH', ['primary_group' => 2, 'additional_groups' => [3, 7]])))->update(['id' => '5']);
+        (new MemberController(Environment::request('PATCH', ['primary_group' => 2, 'additional_groups' => [4, 7]])))->update(['id' => '5']);
 
-        Assert::same($GLOBALS['api_update_member'][0][1], ['id_group' => 2, 'additional_groups' => '3,7']);
+        Assert::same($GLOBALS['api_update_member'][0][1], ['id_group' => 2, 'additional_groups' => '4,7']);
+    }
+
+    public function updateRejectsTheModeratorGroup(): void
+    {
+        // Membership in the moderator group follows from moderating a board;
+        // the group is refused in every group column, by API name or SMF name.
+        foreach ([
+            ['primary_group' => 3],
+            ['id_group' => '3'],
+            ['additional_groups' => [3, 7]],
+            ['additional_groups' => '2,3'],
+            ['post_group' => 3],
+        ] as $body) {
+            Environment::reset();
+
+            $GLOBALS['api_permissions'] = ['profile_identity_any', 'manage_membergroups'];
+            $GLOBALS['api_rows']        = [['id_member' => '5', 'member_name' => 'alice', 'is_activated' => '1']];
+
+            $exception = $this->error(
+                fn () => (new MemberController(Environment::request('PATCH', $body)))->update(['id' => '5'])
+            );
+
+            Assert::same($exception->getStatusCode(), 400);
+            Assert::same($exception->getMessage(), 'The moderator group cannot be assigned to members');
+            Assert::same($GLOBALS['api_update_member'], []);
+        }
+    }
+
+    public function storeAppliesOrdinaryGroups(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['api_permissions']     = ['moderate_forum'];
+        $GLOBALS['api_register_result'] = 20;
+        $GLOBALS['api_rows']            = [self::MEMBER_ROW];
+
+        $request = Environment::request('POST', [
+            'username'          => 'bob',
+            'email'             => 'bob@example.test',
+            'password'          => 'secret',
+            'primary_group'     => 2,
+            'additional_groups' => [7],
+        ]);
+
+        (new MemberController($request))->store([]);
+
+        Assert::same($GLOBALS['api_update_member'][0], [20, ['id_group' => 2, 'additional_groups' => '7']]);
+    }
+
+    public function storeRejectsTheModeratorGroup(): void
+    {
+        foreach ([['primary_group' => 3], ['additional_groups' => [3]]] as $body) {
+            Environment::reset();
+
+            $GLOBALS['api_permissions'] = ['moderate_forum'];
+
+            $request = Environment::request('POST', $body + [
+                'username' => 'bob',
+                'email'    => 'bob@example.test',
+                'password' => 'secret',
+            ]);
+
+            $exception = $this->error(fn () => (new MemberController($request))->store([]));
+
+            Assert::same($exception->getStatusCode(), 400);
+            // Rejected before registering, so no half-made member is left behind.
+            Assert::same($GLOBALS['api_register'], []);
+        }
     }
 
     public function updateValidatesNamesPasswordsAndStaffOnlyFields(): void

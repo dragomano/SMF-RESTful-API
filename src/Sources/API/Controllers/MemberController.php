@@ -118,6 +118,9 @@ class MemberController extends AbstractController
 			throw ApiException::badRequest('Fields "username" and "email" are required');
 		}
 
+		// Refuse before registering, so a rejected group leaves no member behind.
+		$this->assertAssignableGroups($columns);
+
 		require_once($sourcedir . '/Subs-Members.php');
 
 		$regOptions = [
@@ -312,6 +315,7 @@ class MemberController extends AbstractController
 		}
 
 		$this->assertCanWriteSensitive($columns);
+		$this->assertAssignableGroups($columns);
 
 		if (array_key_exists('passwd', $columns)) {
 			$this->assertPassword($columns['passwd'], $isSelf);
@@ -355,6 +359,26 @@ class MemberController extends AbstractController
 
 		if (array_intersect($staff, array_keys($columns)) !== [] && ! allowedTo('moderate_forum')) {
 			throw ApiException::forbidden('You cannot change the counters or the activation state of this member');
+		}
+	}
+
+	/**
+	 * Membership in the moderator group follows from moderating a board and
+	 * is never set by hand, so asking for it — as a primary, additional or
+	 * post group — is rejected.
+	 *
+	 * @param array<string, mixed> $columns
+	 */
+	private function assertAssignableGroups(array $columns): void
+	{
+		$groups = [
+			$columns['id_group'] ?? null,
+			$columns['id_post_group'] ?? null,
+			...array_map(intval(...), explode(',', (string) ($columns['additional_groups'] ?? ''))),
+		];
+
+		if (in_array(self::MODERATOR_GROUP, $groups, true)) {
+			throw ApiException::badRequest('The moderator group cannot be assigned to members');
 		}
 	}
 

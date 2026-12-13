@@ -23,4 +23,9 @@ final class {{ className }} extends DetailPage
 {{ detailFields }}
         ]);
     }
+
+    protected function modifyDeleteButton(\MoonShine\Contracts\UI\ActionButtonContract $button): \MoonShine\Contracts\UI\ActionButtonContract
+    {
+        return \App\ApiAdmin\Resources\SmfPageFields::deleteButton($this->getResourceOrFail(), $button);
+    }
 }

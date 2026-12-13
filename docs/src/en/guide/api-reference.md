@@ -221,6 +221,8 @@ Writable fields: `username` (required), `name` (required), `email` (required), `
 
 Changing the groups needs `manage_membergroups`; changing `posts`, `warning`, `is_activated`, `secret_question` or `secret_answer` needs `moderate_forum`. Changing the password of another member needs `moderate_forum`.
 
+The moderator group (`3`) is never accepted in `primary_group`, `post_group` or `additional_groups`: its members are the board moderators, and that membership is not stored in the profile. Build the list of groups a member can be put into from the `assignable` flag of a group.
+
 ## Member groups { #member-groups }
 
 | Field | Type | Notes |
@@ -236,6 +238,8 @@ Changing the groups needs `manage_membergroups`; changing `posts`, `warning`, `i
 | `hidden` | int | `1` when the group is hidden |
 | `parent` | int | Parent group id |
 | `tfa_required` | bool | Whether the group requires two-factor authentication |
+| `assignable` | bool | Read-only; `false` for the moderator group, whose members are the board moderators |
+| `deletable` | bool | Read-only; `false` for the built-in Administrator, Moderator and Newbie groups, and for protected groups when the caller is not an administrator |
 
 | Method | Path | Permission / notes |
 | --- | --- | --- |
@@ -244,9 +248,11 @@ Changing the groups needs `manage_membergroups`; changing `posts`, `warning`, `i
 | `POST` | `groups` | `manage_membergroups`; `name` is required; answers `201` |
 | `PUT` | `groups/{id}` | `manage_membergroups`; `name`, `description`, `type`, `min_posts` and `max_messages` are required |
 | `PATCH` | `groups/{id}` | `manage_membergroups`; only the supplied fields change |
-| `DELETE` | `groups/{id}` | `manage_membergroups`; a group used by a paid subscription cannot be deleted |
+| `DELETE` | `groups/{id}` | `manage_membergroups`; a group with `deletable = false` cannot be deleted, and neither can one used by a paid subscription |
 
 Writable fields: `name` (required), `description` (required), `type` (required), `min_posts` (required), `max_messages` (required), `color`, `icons`, `hidden`, `parent`, `tfa_required`. The SMF column names `group_name`, `group_type`, `online_color` and `id_parent` are accepted as aliases. Protected groups (`type = 1`) can only be created, changed or deleted by administrators.
+
+The moderator group (`id` 3) is listed like any other group and can be edited, but it is neither assignable to a member nor deletable.
 
 ## Topics { #topics }
 

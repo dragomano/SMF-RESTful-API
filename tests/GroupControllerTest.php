@@ -42,6 +42,8 @@ final class GroupControllerTest
         'hidden'       => 0,
         'parent'       => -2,
         'tfa_required' => false,
+        'assignable'   => true,
+        'deletable'    => true,
     ];
 
     public function indexReturnsTransformedGroups(): void
@@ -131,6 +133,59 @@ final class GroupControllerTest
         $exception = $this->error(fn () => (new GroupController(Environment::request()))->show(['id' => '3']));
 
         Assert::same($exception->getStatusCode(), 404);
+    }
+
+    public function showFlagsTheModeratorGroupForAdministrators(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['api_permissions'] = ['admin_forum'];
+        $GLOBALS['api_rows']        = [['id_group' => '3'] + self::GROUP_ROW];
+
+        $response = (new GroupController(Environment::request()))->show(['id' => '3']);
+        $data     = Environment::readResponse($response)['payload']['data'];
+
+        // Listed and editable like any other group, but SMF never lets it be
+        // given to a member by hand or deleted.
+        Assert::same($data['assignable'], false);
+        Assert::same($data['deletable'], false);
+    }
+
+    public function showFlagsTheBuiltInGroupsAsUndeletable(): void
+    {
+        // Administrator (1) and Newbie (4): deleteMembergroups() protects them too.
+        foreach ([1, 4] as $id) {
+            Environment::reset();
+
+            $GLOBALS['api_permissions'] = ['admin_forum'];
+            $GLOBALS['api_rows']        = [['id_group' => (string) $id] + self::GROUP_ROW];
+
+            $response = (new GroupController(Environment::request()))->show(['id' => (string) $id]);
+
+            Assert::same(Environment::readResponse($response)['payload']['data']['deletable'], false);
+        }
+    }
+
+    public function showFlagsAProtectedGroupByTheCaller(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['api_permissions'] = ['manage_membergroups'];
+        $GLOBALS['api_rows']        = [['group_type' => '1'] + self::GROUP_ROW];
+
+        $response = (new GroupController(Environment::request()))->show(['id' => '5']);
+
+        // Protected groups are shielded from everyone but administrators.
+        Assert::same(Environment::readResponse($response)['payload']['data']['deletable'], false);
+
+        Environment::reset();
+
+        $GLOBALS['api_permissions'] = ['manage_membergroups', 'admin_forum'];
+        $GLOBALS['api_rows']        = [['group_type' => '1'] + self::GROUP_ROW];
+
+        $response = (new GroupController(Environment::request()))->show(['id' => '5']);
+
+        Assert::same(Environment::readResponse($response)['payload']['data']['deletable'], true);
     }
 
     public function showRejectsAmissingGroup(): void
@@ -576,6 +631,20 @@ final class GroupControllerTest
         $exception = $this->error(fn () => (new GroupController(Environment::request()))->destroy(['id' => '5']));
 
         Assert::same($exception->getStatusCode(), 400);
+    }
+
+    public function destroyRefusesTheModeratorGroup(): void
+    {
+        Environment::reset();
+
+        $GLOBALS['api_permissions'] = ['manage_membergroups', 'admin_forum'];
+        $GLOBALS['api_rows']        = [['id_group' => '3'] + self::GROUP_ROW];
+
+        $exception = $this->error(fn () => (new GroupController(Environment::request()))->destroy(['id' => '3']));
+
+        Assert::same($exception->getStatusCode(), 400);
+        // Refused on its own, without handing the group to SMF's helper.
+        Assert::same($GLOBALS['api_delete_membergroups'], []);
     }
 
     public function destroyRejectsAmissingGroup(): void

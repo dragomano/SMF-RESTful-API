@@ -129,10 +129,25 @@ class {{ className }} extends MultiPanelRestResource
         return $cache[$endpoint] = $options;
     }
 
-    /** @return array<int, string> */
+    /**
+     * Groups a member can be put into. The API marks the groups that cannot
+     * be chosen by hand — the moderator group, whose members are the board
+     * moderators — as not assignable, and SMF's own profile never offers
+     * them either.
+     *
+     * @return array<int, string>
+     */
     public function groupOptions(): array
     {
-        return [0 => __('smf_forum.no_group')] + $this->lookupOptions('/groups');
+        $options = [];
+
+        foreach ($this->lookupRows('/groups') as $row) {
+            if (($row['assignable'] ?? true) !== false) {
+                $options[(int) $row['id']] = (string) ($row['name'] ?? $row['id']);
+            }
+        }
+
+        return [0 => __('smf_forum.no_group')] + $options;
     }
 
     /**
@@ -232,7 +247,8 @@ class {{ className }} extends MultiPanelRestResource
             return (string) $id;
         }
 
-        $label = $this->groupOptions()[$id] ?? null;
+        // Linked with a name even when a member form must not offer the group.
+        $label = $this->lookupOptions('/groups')[$id] ?? null;
 
         return $label === null ? (string) $id : $this->resourceLink(\App\MoonShine\ApiAdmin\Resources\SmfForum\Group\GroupResource::class, $id, $label);
     }

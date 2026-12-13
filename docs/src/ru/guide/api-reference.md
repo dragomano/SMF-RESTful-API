@@ -221,6 +221,8 @@ SMF резервирует `board`, `topic`, `msg`, `start` и `action` как q
 
 Смена групп требует `manage_membergroups`; смена `posts`, `warning`, `is_activated`, `secret_question` или `secret_answer` — `moderate_forum`. Смена пароля другого пользователя — `moderate_forum`.
 
+Группа модераторов (`3`) не принимается в `primary_group`, `post_group` и `additional_groups`: в неё входят модераторы разделов, и это членство не хранится в профиле. Список групп, в которые можно поместить пользователя, строится по флагу `assignable` группы.
+
 ## Группы пользователей { #member-groups }
 
 | Поле | Тип | Примечание |
@@ -236,6 +238,8 @@ SMF резервирует `board`, `topic`, `msg`, `start` и `action` как q
 | `hidden` | int | `1`, если группа скрыта |
 | `parent` | int | id родительской группы |
 | `tfa_required` | bool | Требуется ли двухфакторная аутентификация |
+| `assignable` | bool | Только чтение; `false` у группы модераторов: в неё входят модераторы разделов |
+| `deletable` | bool | Только чтение; `false` у встроенных групп Administrator, Moderator и Newbie, а также у защищённых групп, если вызывающий не администратор |
 
 | Метод | Путь | Права / примечания |
 | --- | --- | --- |
@@ -244,9 +248,11 @@ SMF резервирует `board`, `topic`, `msg`, `start` и `action` как q
 | `POST` | `groups` | `manage_membergroups`; обязательно `name`; ответ `201` |
 | `PUT` | `groups/{id}` | `manage_membergroups`; обязательны `name`, `description`, `type`, `min_posts` и `max_messages` |
 | `PATCH` | `groups/{id}` | `manage_membergroups`; меняются только присланные поля |
-| `DELETE` | `groups/{id}` | `manage_membergroups`; группа, используемая платной подпиской, удалению не подлежит |
+| `DELETE` | `groups/{id}` | `manage_membergroups`; группа с `deletable = false` удалению не подлежит, как и группа, используемая платной подпиской |
 
 Изменяемые поля: `name` (обязательное), `description` (обязательное), `type` (обязательное), `min_posts` (обязательное), `max_messages` (обязательное), `color`, `icons`, `hidden`, `parent`, `tfa_required`. Имена колонок SMF `group_name`, `group_type`, `online_color` и `id_parent` принимаются как псевдонимы. Защищённые группы (`type = 1`) может создавать, менять и удалять только администратор.
+
+Группа модераторов (`id` 3) отображается как любая другая и подлежит правке, но её нельзя присвоить пользователю или удалить.
 
 ## Темы { #topics }
 

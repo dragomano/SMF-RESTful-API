@@ -6,6 +6,11 @@ namespace App\ApiAdmin\Resources;
 
 use Illuminate\Support\Carbon;
 use MoonShine\Contracts\Core\DependencyInjection\FieldsContract;
+use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
+use MoonShine\Contracts\UI\ActionButtonContract;
+use MoonShine\Contracts\UI\ComponentContract;
+use MoonShine\UI\Components\Table\TableBuilder;
+use MoonShine\UI\Fields\Checkbox;
 use MoonShine\UI\Fields\Color;
 use MoonShine\UI\Fields\ID;
 use MoonShine\UI\Fields\Number;
@@ -213,6 +218,44 @@ final class SmfPageFields
             ],
             default => $generated,
         };
+    }
+
+    /**
+     * Hide a Delete button on records the API reports as undeletable, instead
+     * of letting the click fail: SMF never deletes its built-in groups.
+     */
+    public static function deleteButton(object $resource, ActionButtonContract $button): ActionButtonContract
+    {
+        if (self::endpoint($resource) !== '/groups') {
+            return $button;
+        }
+
+        return $button->canSee(static fn (mixed $data): bool => self::isDeletable($data));
+    }
+
+    /**
+     * Records the API reports as undeletable get no bulk checkbox either, so
+     * "delete selected" can never include them.
+     */
+    public static function withoutUndeletableRows(ComponentContract $component): ComponentContract
+    {
+        if (! $component instanceof TableBuilder) {
+            return $component;
+        }
+
+        return $component->modifyRowCheckbox(
+            static fn (Checkbox $checkbox, DataWrapperContract $data): Checkbox => $checkbox->canSee(
+                static fn (): bool => self::isDeletable($data->getOriginal()),
+            ),
+        );
+    }
+
+    /**
+     * A raw API row is undeletable only when it says so.
+     */
+    private static function isDeletable(mixed $data): bool
+    {
+        return ! is_array($data) || ($data['deletable'] ?? true) !== false;
     }
 
     /**

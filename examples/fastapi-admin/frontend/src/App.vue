@@ -226,7 +226,7 @@ async function openEditor(key, row = null) {
       if (field.type === 'bbcode') value = editableBbcode(value)
       return [field.key, value]
     }))
-    Object.assign(editor.value, { values, initial: { ...values }, refs })
+    Object.assign(editor.value, { values, initial: { ...values }, refs, deletable: item.deletable !== false })
   } catch (err) {
     if (version === editorVersion) report(err, editorError)
   } finally {
@@ -255,10 +255,12 @@ function options(field) {
   const { refs, id, values } = editor.value
   const ordinary = { id: 0, name: t('Regular members') }
   const groups = refs.groups || []
+  // The API flags the groups that cannot be assigned by hand (the moderator group) as not assignable.
+  const assignable = groups.filter(group => group.assignable !== false && group.min_posts === -1)
   switch (field.options) {
     case 'parents': return [{ id: 0, name: t('Top level') }, ...parentChoices(refs.boards, values.category, id)]
-    case 'primaryGroups': return [ordinary, ...groups.filter(group => group.min_posts === -1 && group.id !== 3)]
-    case 'memberGroups': return groups.filter(group => group.min_posts === -1 && group.id !== 3)
+    case 'primaryGroups': return [ordinary, ...assignable]
+    case 'memberGroups': return assignable
     case 'accessGroups': return [{ id: -1, name: t('Guests') }, ordinary, ...groups]
     case 'groupTypes': return groupTypes.map((name, id) => ({ id, name: t(name) }))
     default: return refs[field.options]
@@ -565,7 +567,7 @@ async function reorder(row, { target, step }) {
               <button class="danger" :disabled="working">{{ t('Delete') }}</button>
             </template>
             <template v-else>
-              <button v-if="editor.id && Object.keys(editor.values).length" class="danger-link" type="button"
+              <button v-if="editor.id && Object.keys(editor.values).length && editor.deletable" class="danger-link" type="button"
                 :disabled="working" @click="confirmDelete">{{ t('Delete') }}</button>
               <button type="button" class="secondary" :disabled="working" @click="dialog.close()">{{ t('Cancel') }}</button>
               <button v-if="Object.keys(editor.values).length" class="primary" :disabled="working">{{ t('Save') }}</button>

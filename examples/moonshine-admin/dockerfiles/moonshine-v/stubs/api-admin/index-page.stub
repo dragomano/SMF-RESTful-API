@@ -16,6 +16,21 @@ final class {{ className }} extends IndexPage
 {
     protected bool $isLazy = true;
 
+    #[\MoonShine\Support\Attributes\AsyncMethod]
+    public function reorder(): \MoonShine\Crud\JsonResponse
+    {
+        $endpoint = \App\ApiAdmin\Resources\SmfPageFields::endpoint($this->getResourceOrFail());
+
+        if (! in_array($endpoint, ['/categories', '/boards'], true)) {
+            throw new \RuntimeException('Reordering is only available for categories and boards');
+        }
+
+        return \App\ApiAdmin\Pages\RestReorder::make(
+            $this,
+            grouped: $endpoint === '/boards',
+        )->handle();
+    }
+
     /**
      * @return list<FieldContract>
      */
@@ -40,6 +55,10 @@ final class {{ className }} extends IndexPage
     {
         $endpoint = \App\ApiAdmin\Resources\SmfPageFields::endpoint($this->getResourceOrFail());
 
+        if ($endpoint === '/groups') {
+            return \App\ApiAdmin\Resources\SmfPageFields::withoutUndeletableRows($component);
+        }
+
         if (! in_array($endpoint, ['/categories', '/boards'], true)) {
             return $component;
         }
@@ -50,18 +69,8 @@ final class {{ className }} extends IndexPage
         )->modifyListComponent($component);
     }
 
-    #[\MoonShine\Support\Attributes\AsyncMethod]
-    public function reorder(): \MoonShine\Crud\JsonResponse
+    protected function modifyDeleteButton(\MoonShine\Contracts\UI\ActionButtonContract $button): \MoonShine\Contracts\UI\ActionButtonContract
     {
-        $endpoint = \App\ApiAdmin\Resources\SmfPageFields::endpoint($this->getResourceOrFail());
-
-        if (! in_array($endpoint, ['/categories', '/boards'], true)) {
-            throw new \RuntimeException('Reordering is only available for categories and boards');
-        }
-
-        return \App\ApiAdmin\Pages\RestReorder::make(
-            $this,
-            grouped: $endpoint === '/boards',
-        )->handle();
+        return \App\ApiAdmin\Resources\SmfPageFields::deleteButton($this->getResourceOrFail(), $button);
     }
 }
